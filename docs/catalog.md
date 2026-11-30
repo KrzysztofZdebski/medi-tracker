@@ -82,6 +82,13 @@ Suplementy to produkty z OFF z kategorią dokładnie `en:dietary-supplements`, w
 Rejestr Produktów Leczniczych, URPL / Centrum e-Zdrowia, licencja CC BY 4.0; suplementy: Open Food Facts (openfoodfacts.org), licencja ODbL 1.0 (zawartość: DbCL)
 ```
 
+### Suplementy w aplikacji
+
+- **Rodzaj produktu.** Trafienie z `kod.zrodlo = 'off'` to suplement (`MedicationKind.Supplement`), każde inne to lek. Rodzaj wybiera też użytkownik w formularzu danych („Lek” / „Suplement”) i zapisuje przy produkcie (`kind` w `medication`, `med_kind` w historii; Room wersja 2, `MIGRATION_1_2`, stare wiersze to leki). Suplement nie ma obowiązkowej mocy (w bazie zostaje pusty ciąg), a z `opakowanie.zawartosc` w rodzaju „120 g” aplikacja nie zgaduje zapasu: bierze `opakowanie.ilosc` albo domyślne 30.
+- **Pierwszeństwo przy powtórzonym GTIN.** Zapytanie bierze jeden wiersz i preferuje opakowanie niewykreślone (`ORDER BY o.skasowane LIMIT 1`).
+- **Aktualizacja katalogu.** Telefon pobiera plik, gdy zmieni się `sha256` z `version.json`, a nie tylko `stan_na_dzien` (katalog z suplementami ma tę samą datę RPL co poprzedni).
+- **Zapytanie na żywo.** Gdy kodu nie ma w lokalnym katalogu, aplikacja pyta Open Food Facts: `GET https://world.openfoodfacts.org/api/v2/product/{ean}?fields=product_name,brands,quantity`, z nagłówkiem `User-Agent: mediTracker/<wersja> (Android)` i limitem 8 s na całe wywołanie. Wychodzi tylko zeskanowany kod, ale serwis widzi adres IP urządzenia (informuje o tym „O aplikacji”). Wynik (`status = 1` i niepusta nazwa) to suplement z oznaczeniem „Dane z Open Food Facts (baza społecznościowa)”; każdy inny wynik lub błąd to „Nie znaleziono produktu”. Wynik nie jest nigdzie zapamiętywany. Implementacja: `data/catalog/OpenFoodFactsClient.kt`.
+
 ## Pipeline
 
 Katalog buduje kontener `catalog` na kryzys-server (`docker compose`, szczegóły w [`server/README.md`](../server/README.md)). Uruchamia się codziennie około 05:17 UTC, a przy starcie kontenera tylko gdy brak `version.json` albo ustawiono zmienną `BUILD_ON_START` (dowolna niepusta wartość; wymusza build przy **każdym** starcie, więc ustawiać na czas wdrożenia, np. `BUILD_ON_START=1 docker compose -p meditracker up -d --build catalog`). Kolejne kroki:
