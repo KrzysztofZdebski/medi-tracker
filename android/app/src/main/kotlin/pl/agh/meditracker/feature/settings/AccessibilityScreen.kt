@@ -156,6 +156,8 @@ private fun FontScaleControl(fontScale: Float?, onFontScale: (Float?) -> Unit) {
             onValueChangeFinished = { onFontScale(fontScalePositions[position.roundToInt()]) },
             valueRange = 0f..fontScalePositions.lastIndex.toFloat(),
             steps = fontScalePositions.size - 2,
+            // domyślny nieaktywny tor (secondaryContainer) ginie na tle przy wysokim kontraście
+            colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.semantics {
                 contentDescription = "Rozmiar tekstu"
                 stateDescription = label
