@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.agh.meditracker.core.appViewModel
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.ui.components.AppBottomSheet
 import pl.agh.meditracker.ui.components.DestructiveButton
 import pl.agh.meditracker.ui.components.PrimaryButton
@@ -112,15 +113,22 @@ private fun StepProgress(state: AddMedicationUiState) {
     }
 }
 
-private fun title(state: AddMedicationUiState) = when (state.step) {
-    Step.Method -> "Dodaj lek"
-    Step.Found -> "Lek znaleziony"
-    Step.Details -> if (state.editingId != null) "Edytuj lek" else if (state.showDetailsErrors) "Sprawdź dane" else "Dane leku"
-    Step.Dosage -> if (state.editingId != null) "Edytuj harmonogram" else "Dawkowanie"
-    Step.Stock -> "Zapas i podsumowanie"
-    Step.Time -> "Wybierz godzinę"
-    Step.Date -> "Wybierz datę"
-    else -> "Zeskanuj kod"
+private fun title(state: AddMedicationUiState): String {
+    val supplement = state.kind == MedicationKind.Supplement
+    return when (state.step) {
+        Step.Method -> "Dodaj lek"
+        Step.Found -> if (supplement) "Suplement znaleziony" else "Lek znaleziony"
+        Step.Details -> when {
+            state.editingId != null -> if (supplement) "Edytuj suplement" else "Edytuj lek"
+            state.showDetailsErrors -> "Sprawdź dane"
+            else -> if (supplement) "Dane suplementu" else "Dane leku"
+        }
+        Step.Dosage -> if (state.editingId != null) "Edytuj harmonogram" else "Dawkowanie"
+        Step.Stock -> "Zapas i podsumowanie"
+        Step.Time -> "Wybierz godzinę"
+        Step.Date -> "Wybierz datę"
+        else -> "Zeskanuj kod"
+    }
 }
 
 @Composable

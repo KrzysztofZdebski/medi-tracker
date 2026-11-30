@@ -171,7 +171,7 @@ fun TodayContent(
             DoseCard(
                 time = time,
                 name = med.name,
-                details = "${med.strength} · ${med.unit.format(med.schedule.doseQty)}",
+                details = listOf(med.strength, med.unit.format(med.schedule.doseQty)).filter { it.isNotBlank() }.joinToString(" · "),
                 status = dose.status,
                 onTake = { onTake(dose) },
                 modifier = itemMotion(motion),
@@ -215,7 +215,7 @@ private fun NextDoseCard(dose: Dose, state: TodayUiState) {
                 color = colors.onPrimaryContainer,
             )
             Text(
-                "${dose.time.hhmm()} · ${med.name} ${med.strength}",
+                "${dose.time.hhmm()} · ${med.name} ${med.strength}".trim(),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onPrimaryContainer,
             )
