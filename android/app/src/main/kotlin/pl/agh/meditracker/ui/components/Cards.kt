@@ -17,12 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,7 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.RawRes
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -43,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.ui.theme.AppMotion
 import pl.agh.meditracker.ui.theme.Warning
@@ -103,7 +99,7 @@ fun DoseCard(
             val pending = status == DoseStatus.Pending
             DoseAction(
                 text = if (pending) "Przyjmij" else style.label,
-                icon = if (pending) Icons.Outlined.Check else style.icon,
+                icon = if (pending) R.raw.design_check_20 else style.icon,
                 container = if (pending) colors.primary else style.container,
                 content = if (pending) colors.onPrimary else style.content,
                 onClick = if (pending) onTake else null,
@@ -131,13 +127,13 @@ private fun StatusBadge(status: DoseStatus) {
             label = "ikonaStatusu",
         ) { shown ->
             val style = statusStyle(shown)
-            Icon(style.icon, contentDescription = null, tint = style.content, modifier = Modifier.size(24.dp))
+            DesignIcon(style.icon, 24.dp, tint = style.content)
         }
     }
 }
 
 @Composable
-private fun DoseAction(text: String, icon: ImageVector, container: Color, content: Color, onClick: (() -> Unit)?, onClickLabel: String? = null) {
+private fun DoseAction(text: String, @RawRes icon: Int, container: Color, content: Color, onClick: (() -> Unit)?, onClickLabel: String? = null) {
     val motion = AppMotion.current
     val containerColor by animateColorAsState(container, motion.spec(), label = "tłoAkcji")
     val contentColor by animateColorAsState(content, motion.spec(), label = "treśćAkcji")
@@ -152,7 +148,7 @@ private fun DoseAction(text: String, icon: ImageVector, container: Color, conten
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+        DesignIcon(icon, 20.dp, tint = contentColor)
         Text(text, style = MaterialTheme.typography.labelLarge, color = contentColor)
     }
 }
@@ -201,18 +197,14 @@ fun MedicationCard(
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Outlined.Medication)
+                IconBadge(R.raw.design_pill_24)
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                 }
                 // stan zaznaczenia czyta czytnik ekranu z semantyki karty, pole wyboru jest tylko obrazkiem
                 if (selected != null) Checkbox(checked = selected, onCheckedChange = null)
-                else Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                )
+                else DesignIcon(R.raw.design_chevron_20, 20.dp, tint = colors.onSurfaceVariant)
             }
             Text(scheduleText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             StockIndicator(stockText, stockLevel, stockProgress, daysText)

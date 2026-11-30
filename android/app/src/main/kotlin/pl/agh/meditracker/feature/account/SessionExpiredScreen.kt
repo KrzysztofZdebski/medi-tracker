@@ -1,8 +1,7 @@
 package pl.agh.meditracker.feature.account
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
+import pl.agh.meditracker.R
 import pl.agh.meditracker.feature.onboarding.OnboardingLayout
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
@@ -16,7 +15,7 @@ import pl.agh.meditracker.ui.components.PrimaryButton
 fun SessionExpiredContent(onBack: (() -> Unit)?, onLogin: () -> Unit) {
     OnboardingLayout(
         title = "Sesja wygasła",
-        icon = Icons.Outlined.Lock,
+        icon = R.raw.design_lock_24,
         headline = "Zaloguj się ponownie",
         body = "Twoja sesja wygasła. Zaloguj się, aby wrócić do swojego planu.",
         onBack = onBack,

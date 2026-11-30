@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -26,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import pl.agh.meditracker.R
 import pl.agh.meditracker.core.appViewModel
 import pl.agh.meditracker.data.account.AfterLogin
 import pl.agh.meditracker.data.account.BackupSync
@@ -150,7 +149,7 @@ fun RestoreChoiceSheet(choice: AfterLogin.NeedsChoice, busy: Boolean, error: Api
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            IconBadge(Icons.Outlined.Lock, size = 56.dp)
+            IconBadge(R.raw.design_lock_24, size = 56.dp)
             Text("Co zrobić z danymi?", style = MaterialTheme.typography.titleLarge)
             Text(explanation, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (error != null) {

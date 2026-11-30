@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.data.account.crypto.RecoveryCode
 import pl.agh.meditracker.feature.onboarding.OnboardingLayout
@@ -83,7 +82,7 @@ fun RecoveryCodeContent(code: RecoveryCode, busy: Boolean, onCopy: () -> Unit, o
     val colors = MaterialTheme.colorScheme
     OnboardingLayout(
         title = "Kod odzyskiwania",
-        icon = Icons.Outlined.Lock,
+        icon = R.raw.design_lock_24,
         headline = "Zapisz kod odzyskiwania",
         body = "To jedyny sposób na odzyskanie danych, jeśli zapomnisz hasła. Zapisz go w bezpiecznym miejscu. Nie pokażemy go ponownie.",
     ) {

@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +17,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.ui.components.AppTextField
 import pl.agh.meditracker.ui.components.DaySelector
 import pl.agh.meditracker.ui.components.NumberStepper
@@ -39,14 +37,14 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
         Text("${state.name} ${state.strength}", style = typography.titleLarge)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Caption("Dawka na jedno przyjęcie")
-            NumberStepper(state.unit.format(state.doseQty), { viewModel.changeDose(-1) }, { viewModel.changeDose(1) }, designIcons = state.editingId != null)
+            NumberStepper(state.unit.format(state.doseQty), { viewModel.changeDose(-1) }, { viewModel.changeDose(1) })
         }
         AppTextField(
             value = frequencies[if (state.daily) 0 else 1],
             onValueChange = {},
             label = "Częstotliwość",
             onClick = { frequencyPicker = true },
-            trailingIcon = Icons.Outlined.ArrowDropDown,
+            trailingIcon = R.raw.design_chevron_down_24,
         )
         Text("Dni przyjmowania", style = typography.bodyLarge)
         DaySelector(state.days, viewModel::toggleDay)
@@ -62,7 +60,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 state.times.forEachIndexed { index, time ->
-                    TimeChip(formatTime(time), { viewModel.editTime(index) }, onEdit = { viewModel.editTime(index) }, designIcons = state.editingId != null)
+                    TimeChip(formatTime(time), { viewModel.editTime(index) }, onEdit = { viewModel.editTime(index) })
                 }
             }
             // błąd walidacji ogłaszany od razu po próbie przejścia dalej
@@ -74,7 +72,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             onValueChange = {},
             label = "Data rozpoczęcia",
             onClick = { viewModel.editDate(end = false) },
-            trailingIcon = Icons.Outlined.CalendarToday,
+            trailingIcon = R.raw.design_calendar_days_24,
         )
         AppTextField(
             value = state.endDate?.let(::formatDate).orEmpty(),
@@ -82,7 +80,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             label = "Data zakończenia · opcjonalnie",
             placeholder = "Bez daty zakończenia",
             onClick = { viewModel.editDate(end = true) },
-            trailingIcon = Icons.Outlined.CalendarToday,
+            trailingIcon = R.raw.design_calendar_days_24,
         )
         PrimaryButton(if (state.editingId != null) "Zapisz zmiany" else "Dalej · zapas", viewModel::submitDosage)
     }

@@ -1,7 +1,5 @@
 package pl.agh.meditracker.feature.account
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.KeyboardType
+import pl.agh.meditracker.R
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.ui.components.AppTextButton
 import pl.agh.meditracker.ui.components.AppTextField
@@ -54,7 +53,7 @@ fun VerifyEmailContent(
         headline = if (wrongCode) "Kod jest nieprawidłowy" else "Sprawdź swoją skrzynkę",
         body = if (wrongCode) "Wpisz aktualny kod potwierdzający swój adres e-mail." else "Wpisz kod, który wysłaliśmy na $email.",
         onBack = null,
-        icon = Icons.Outlined.MailOutline,
+        icon = R.raw.design_mail_24,
     ) {
         if (error != null && !wrongCode) AuthErrorAlert(error)
         AppTextField(

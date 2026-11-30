@@ -1,13 +1,12 @@
 package pl.agh.meditracker.feature.addmedication
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
+import pl.agh.meditracker.R
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
@@ -35,7 +34,7 @@ fun DetailsStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) 
             onValueChange = {},
             label = "Postać i jednostka *",
             onClick = { unitPicker = true },
-            trailingIcon = Icons.Outlined.ArrowDropDown,
+            trailingIcon = R.raw.design_chevron_down_24,
             tall = state.editingId != null,
         )
         AppTextField(state.manufacturer, { viewModel.updateDetails(manufacturer = it) }, "Producent · opcjonalnie", tall = state.editingId != null)

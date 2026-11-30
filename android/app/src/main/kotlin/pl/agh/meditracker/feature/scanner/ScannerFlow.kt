@@ -27,7 +27,7 @@ fun ScannerFlow(state: AddMedicationUiState, model: AddMedicationViewModel) {
         else -> "Nie udało się połączyć"
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        AppTopBar(title, onBack = model::back, designIcons = true)
+        AppTopBar(title, onBack = model::back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val icon = if (state.step == Step.LookupError) R.raw.design_wifi_44 else R.raw.design_barcode_44
             DesignBadge(icon)

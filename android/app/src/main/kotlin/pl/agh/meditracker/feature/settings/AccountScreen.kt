@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +25,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.core.appViewModel
 import pl.agh.meditracker.data.account.AccountState
@@ -37,6 +35,7 @@ import pl.agh.meditracker.feature.account.RestoreChoiceViewModel
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
 import pl.agh.meditracker.ui.components.AppTextButton
+import pl.agh.meditracker.ui.components.DesignIcon
 import pl.agh.meditracker.ui.components.DestructiveButton
 import pl.agh.meditracker.ui.components.SecondaryButton
 import java.time.ZoneId
@@ -113,7 +112,7 @@ fun AccountContent(
                 Text(email, style = MaterialTheme.typography.titleLarge)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // ozdobna: obok jest tekst „Adres potwierdzony”
-                    Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = colors.primary)
+                    DesignIcon(R.raw.design_check_20, 20.dp, tint = colors.primary)
                     Text("Adres potwierdzony", style = MaterialTheme.typography.bodyMedium, color = colors.primary)
                 }
                 BackupStatus(status, zone, onRetryUpload, onOpenConflict)

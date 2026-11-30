@@ -19,13 +19,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.caverock.androidsvg.SVG
 
 /** Original SVG icons from the supplied mediTracker design exports. */
 @Composable
-fun DesignIcon(@RawRes resource: Int, size: Dp, description: String? = null, modifier: Modifier = Modifier, tint: Color? = null) {
+fun DesignIcon(@RawRes resource: Int, size: Dp, description: String? = null, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     val context = LocalContext.current
     val pixels = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
     val bitmap = remember(resource, pixels) {
@@ -36,7 +37,7 @@ fun DesignIcon(@RawRes resource: Int, size: Dp, description: String? = null, mod
             svg.renderToCanvas(canvas)
         }.asImageBitmap()
     }
-    Image(bitmap, description, modifier.size(size), colorFilter = tint?.let { ColorFilter.tint(it) })
+    Image(bitmap, description, modifier.size(size), colorFilter = ColorFilter.tint(tint))
 }
 
 @Composable

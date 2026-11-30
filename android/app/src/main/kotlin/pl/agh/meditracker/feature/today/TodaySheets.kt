@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +25,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.model.Dose
 import pl.agh.meditracker.model.Medication
 import pl.agh.meditracker.ui.components.AlertTone
@@ -156,7 +155,7 @@ private fun SnoozeChip(text: String, selected: Boolean, onClick: () -> Unit, mod
 
 @Composable
 private fun LowStockSheet(med: Medication, onOpenRefill: (Medication) -> Unit, onDismiss: () -> Unit) {
-    IconBadge(Icons.Outlined.WarningAmber, size = 56.dp, containerColor = WarningContainer, contentColor = Warning)
+    IconBadge(R.raw.design_triangle_alert_24, size = 56.dp, containerColor = WarningContainer, contentColor = Warning)
     Text("Pozostało ${med.unit.format(med.stock)}", style = MaterialTheme.typography.titleMedium)
     med.daysLeft?.let { Muted("To około ${daysText(it)} stosowania według Twojego harmonogramu.") }
     PrimaryButton("Uzupełnij zapas", { onOpenRefill(med) })

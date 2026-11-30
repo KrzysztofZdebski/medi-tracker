@@ -1,5 +1,6 @@
 package pl.agh.meditracker.ui.components
 
+import androidx.annotation.RawRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -13,17 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Snooze
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.heading
@@ -63,16 +52,16 @@ enum class StockLevel { Normal, Low, Empty }
 
 enum class AlertTone { Info, Warning, Error, Success }
 
-internal data class StatusStyle(val label: String, val icon: ImageVector, val container: Color, val content: Color)
+internal data class StatusStyle(val label: String, @param:RawRes val icon: Int, val container: Color, val content: Color)
 
 @Composable
 internal fun statusStyle(status: DoseStatus): StatusStyle {
     val colors = MaterialTheme.colorScheme
     return when (status) {
-        DoseStatus.Pending -> StatusStyle("Oczekuje", Icons.Outlined.Schedule, colors.surfaceContainer, colors.onSurfaceVariant)
-        DoseStatus.Taken -> StatusStyle("Przyjęto", Icons.Outlined.Check, SuccessContainer, Success)
-        DoseStatus.Skipped -> StatusStyle("Pominięto", Icons.Outlined.Close, colors.surfaceContainer, colors.onSurfaceVariant)
-        DoseStatus.Snoozed -> StatusStyle("Odroczono", Icons.Outlined.Snooze, colors.primaryContainer, colors.primary)
+        DoseStatus.Pending -> StatusStyle("Oczekuje", R.raw.design_clock_24, colors.surfaceContainer, colors.onSurfaceVariant)
+        DoseStatus.Taken -> StatusStyle("Przyjęto", R.raw.design_check_20, SuccessContainer, Success)
+        DoseStatus.Skipped -> StatusStyle("Pominięto", R.raw.design_x_24, colors.surfaceContainer, colors.onSurfaceVariant)
+        DoseStatus.Snoozed -> StatusStyle("Odroczono", R.raw.design_alarm_clock_24, colors.primaryContainer, colors.primary)
     }
 }
 
@@ -104,7 +93,7 @@ fun stockLevelDescription(level: StockLevel): String? = when (level) {
 @Composable
 fun AppChip(
     text: String,
-    icon: ImageVector?,
+    @RawRes icon: Int?,
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
@@ -118,7 +107,7 @@ fun AppChip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+        if (icon != null) DesignIcon(icon, 18.dp, tint = contentColor)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = contentColor)
     }
 }
@@ -131,7 +120,7 @@ fun StatusChip(status: DoseStatus, modifier: Modifier = Modifier) {
 
 @Composable
 fun WarningChip(text: String = "Niski zapas", modifier: Modifier = Modifier) {
-    AppChip(text, Icons.Outlined.WarningAmber, WarningContainer, Warning, modifier)
+    AppChip(text, R.raw.design_triangle_alert_24, WarningContainer, Warning, modifier)
 }
 
 @Composable
@@ -141,7 +130,6 @@ fun StockIndicator(
     progress: Float,
     daysText: String?,
     modifier: Modifier = Modifier,
-    designIcons: Boolean = false,
 ) {
     val motion = AppMotion.current
     val color by animateColorAsState(
@@ -155,22 +143,20 @@ fun StockIndicator(
     )
     // pasek dojeżdża do nowej wartości (np. po uzupełnieniu zapasu)
     val fill by animateFloatAsState(progress.coerceIn(0f, 1f), motion.spec(MotionDuration.Long, MotionEasing.Emphasized), label = "pasekZapasu")
-    val textColor = if (designIcons) color else if (level == StockLevel.Normal) MaterialTheme.colorScheme.onSurface else color
     val icon = when (level) {
-        StockLevel.Normal -> Icons.Outlined.Inventory2
-        StockLevel.Low -> Icons.Outlined.WarningAmber
-        StockLevel.Empty -> Icons.Outlined.ErrorOutline
+        StockLevel.Normal -> R.raw.design_box_20
+        StockLevel.Low -> R.raw.design_triangle_alert_24
+        StockLevel.Empty -> R.raw.design_circle_alert_24
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (designIcons && level == StockLevel.Normal) DesignIcon(R.raw.design_box_20, 20.dp)
-            else Icon(icon, contentDescription = stockLevelDescription(level), tint = textColor, modifier = Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.bodyLarge, color = textColor)
+            DesignIcon(icon, 20.dp, stockLevelDescription(level), tint = color)
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = color)
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(if (designIcons) 6.dp else 8.dp)
+                .height(6.dp)
                 // pasek jako postęp poza kartą; w klikalnej karcie leku te właściwości nie są scalane, tam wystarcza tekst zapasu
                 .semantics {
                     progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
@@ -182,7 +168,7 @@ fun StockIndicator(
             Box(
                 Modifier
                     .fillMaxWidth(fill)
-                    .height(if (designIcons) 6.dp else 8.dp)
+                    .height(6.dp)
                     .clip(CircleShape)
                     .background(color),
             )
@@ -206,13 +192,13 @@ fun alertColors(tone: AlertTone, colors: ColorScheme): AlertColors = when (tone)
 }
 
 @Composable
-fun AppAlert(title: String, message: String?, tone: AlertTone, modifier: Modifier = Modifier, designIcons: Boolean = false) {
+fun AppAlert(title: String, message: String?, tone: AlertTone, modifier: Modifier = Modifier) {
     val (container, content, messageColor) = alertColors(tone, MaterialTheme.colorScheme)
     val icon = when (tone) {
-        AlertTone.Info -> Icons.Outlined.Info
-        AlertTone.Warning -> Icons.Outlined.WarningAmber
-        AlertTone.Error -> Icons.Outlined.ErrorOutline
-        AlertTone.Success -> Icons.Outlined.CheckCircle
+        AlertTone.Info -> R.raw.design_info_24
+        AlertTone.Warning -> R.raw.design_triangle_alert_24
+        AlertTone.Error -> R.raw.design_circle_alert_24
+        AlertTone.Success -> R.raw.design_circle_check_24
     }
     // Komunikat jest jednym węzłem TalkBack i regionem na żywo: pojawienie się lub zmiana treści zostanie odczytana
     // (błąd natychmiast, reszta po bieżącej wypowiedzi). Ikona nazywa ton, który inaczej widać tylko kolorem.
@@ -229,12 +215,11 @@ fun AppAlert(title: String, message: String?, tone: AlertTone, modifier: Modifie
         color = container,
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (designIcons && tone == AlertTone.Info) DesignIcon(R.raw.design_info_24, 24.dp)
-            else Icon(icon, contentDescription = toneDescription, tint = content, modifier = Modifier.size(24.dp))
+            DesignIcon(icon, 24.dp, toneDescription, tint = content)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.labelLarge, color = content)
                 if (message != null) {
-                    Text(message, style = MaterialTheme.typography.bodyMedium, color = if (designIcons) content else messageColor)
+                    Text(message, style = MaterialTheme.typography.bodyMedium, color = messageColor)
                 }
             }
         }
@@ -243,7 +228,7 @@ fun AppAlert(title: String, message: String?, tone: AlertTone, modifier: Modifie
 
 @Composable
 fun IconBadge(
-    icon: ImageVector,
+    @RawRes icon: Int,
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
@@ -256,13 +241,13 @@ fun IconBadge(
             .background(containerColor),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(size / 2))
+        DesignIcon(icon, size / 2, tint = contentColor)
     }
 }
 
 @Composable
 fun EmptyState(
-    icon: ImageVector,
+    @RawRes icon: Int,
     title: String,
     message: String,
     modifier: Modifier = Modifier,

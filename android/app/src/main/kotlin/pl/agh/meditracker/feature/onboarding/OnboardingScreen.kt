@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RawRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.core.appViewModel
 import pl.agh.meditracker.ui.components.AppTopBar
@@ -68,7 +68,7 @@ fun OnboardingScreen(
 @Composable
 internal fun OnboardingLayout(
     title: String,
-    icon: ImageVector,
+    @RawRes icon: Int,
     headline: String,
     body: String,
     onBack: (() -> Unit)? = null,
