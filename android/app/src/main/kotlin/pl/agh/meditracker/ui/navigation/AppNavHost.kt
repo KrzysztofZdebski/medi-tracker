@@ -51,6 +51,7 @@ import pl.agh.meditracker.feature.settings.PasswordChangedContent
 import pl.agh.meditracker.feature.settings.SettingsScreen
 import pl.agh.meditracker.feature.settings.NotificationSettingsScreen
 import pl.agh.meditracker.feature.settings.AboutScreen
+import pl.agh.meditracker.feature.settings.AccessibilityScreen
 import pl.agh.meditracker.feature.settings.CalendarSettingsScreen
 import pl.agh.meditracker.ui.theme.AppMotion
 
@@ -306,6 +307,7 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
                         },
                         onNotifications = { nav.navigate("notifications") },
                         onCalendar = { nav.navigate("calendar") },
+                        onAccessibility = { nav.navigate("accessibility") },
                         onAbout = { nav.navigate("about") },
                     )
                 }
@@ -332,6 +334,7 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
                 composable("notifications") { NotificationSettingsScreen(onBack = { nav.popBackStack() }, onOpenSettings = { nav.openTab("settings") }) }
                 composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
                 composable("calendar") { CalendarSettingsScreen(onBack = { nav.popBackStack() }) }
+                composable("accessibility") { AccessibilityScreen(onBack = { nav.popBackStack() }) }
             }
         }
         RestoreChoiceHost()

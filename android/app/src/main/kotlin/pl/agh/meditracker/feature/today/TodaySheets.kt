@@ -37,8 +37,7 @@ import pl.agh.meditracker.ui.components.NumberStepper
 import pl.agh.meditracker.ui.components.PrimaryButton
 import pl.agh.meditracker.ui.components.SecondaryButton
 import pl.agh.meditracker.ui.theme.AppMotion
-import pl.agh.meditracker.ui.theme.Warning
-import pl.agh.meditracker.ui.theme.WarningContainer
+import pl.agh.meditracker.ui.theme.LocalStatusColors
 
 private val snoozeOptions = listOf(10, 15, 30, 60)
 
@@ -155,7 +154,8 @@ private fun SnoozeChip(text: String, selected: Boolean, onClick: () -> Unit, mod
 
 @Composable
 private fun LowStockSheet(med: Medication, onOpenRefill: (Medication) -> Unit, onDismiss: () -> Unit) {
-    IconBadge(R.raw.design_triangle_alert_24, size = 56.dp, containerColor = WarningContainer, contentColor = Warning)
+    val palette = LocalStatusColors.current
+    IconBadge(R.raw.design_triangle_alert_24, size = 56.dp, containerColor = palette.warningContainer, contentColor = palette.warning)
     Text("Pozostało ${med.unit.format(med.stock)}", style = MaterialTheme.typography.titleMedium)
     med.daysLeft?.let { Muted("To około ${daysText(it)} stosowania według Twojego harmonogramu.") }
     PrimaryButton("Uzupełnij zapas", { onOpenRefill(med) })
