@@ -15,6 +15,12 @@ data class AppSettings(
     val remindersEnabled: Boolean = false,
     val snoozeMinutes: Int = 15,
     val theme: AppTheme = AppTheme.System,
+    // dostępność: tylko na tym telefonie, poza kopią zapasową (nie wchodzi do SyncedSettings)
+    // null: skala czcionki z ustawień Androida
+    val fontScale: Float? = null,
+    val highContrast: Boolean = false,
+    // dodatkowo do „Usuń animacje” z Androida: ruch jest ograniczony, gdy włączone jest któreś z dwóch
+    val reduceMotion: Boolean = false,
 )
 
 // Eksport dawek do kalendarza systemowego. Tylko na tym telefonie, poza kopią zapasową.
@@ -32,6 +38,9 @@ class SettingsStore(context: Context) {
         prefs.getBoolean("reminders_enabled", false),
         prefs.getInt("snooze_minutes", 15).takeIf { it in snoozeOptions } ?: 15,
         AppTheme.entries.find { it.name == prefs.getString("theme", null) } ?: AppTheme.System,
+        prefs.getFloat("font_scale", 0f).takeIf { it in fontScaleOptions },
+        prefs.getBoolean("high_contrast", false),
+        prefs.getBoolean("reduce_motion", false),
     )
     private val _state = MutableStateFlow(read())
     val state: StateFlow<AppSettings> = _state
@@ -84,6 +93,28 @@ class SettingsStore(context: Context) {
             _state.value = read()
         }
 
+    var fontScale: Float?
+        get() = state.value.fontScale
+        set(value) {
+            require(value == null || value in fontScaleOptions)
+            prefs.edit().apply { if (value == null) remove("font_scale") else putFloat("font_scale", value) }.apply()
+            _state.value = read()
+        }
+
+    var highContrast: Boolean
+        get() = state.value.highContrast
+        set(value) {
+            prefs.edit().putBoolean("high_contrast", value).apply()
+            _state.value = read()
+        }
+
+    var reduceMotion: Boolean
+        get() = state.value.reduceMotion
+        set(value) {
+            prefs.edit().putBoolean("reduce_motion", value).apply()
+            _state.value = read()
+        }
+
     // request code-y ustawionych alarmów; AlarmManager nie pozwala ich wylistować, a trzeba je umieć anulować
     var scheduledAlarms: Set<String>
         get() = prefs.getStringSet("scheduled_alarms", emptySet()).orEmpty()
@@ -114,5 +145,9 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("calendar_events", null)
         set(value) = prefs.edit().apply { if (value == null) remove("calendar_events") else putString("calendar_events", value) }.apply()
 
-    companion object { val snoozeOptions = listOf(10, 15, 30, 60) }
+    companion object {
+        val snoozeOptions = listOf(10, 15, 30, 60)
+        // dopuszczalne skale czcionki w aplikacji (poza „systemową”, czyli null)
+        val fontScaleOptions = listOf(0.85f, 1f, 1.15f, 1.3f, 1.5f, 1.75f, 2f)
+    }
 }

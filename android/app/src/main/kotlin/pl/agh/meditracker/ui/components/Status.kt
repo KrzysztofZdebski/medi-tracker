@@ -36,16 +36,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.ui.theme.AppMotion
-import pl.agh.meditracker.ui.theme.Error
-import pl.agh.meditracker.ui.theme.ErrorContainer
-import pl.agh.meditracker.ui.theme.TextColor
+import pl.agh.meditracker.ui.theme.LocalStatusColors
 import pl.agh.meditracker.ui.theme.MotionDuration
 import pl.agh.meditracker.ui.theme.MotionEasing
-import pl.agh.meditracker.ui.theme.Line
-import pl.agh.meditracker.ui.theme.Success
-import pl.agh.meditracker.ui.theme.SuccessContainer
-import pl.agh.meditracker.ui.theme.Warning
-import pl.agh.meditracker.ui.theme.WarningContainer
+import pl.agh.meditracker.ui.theme.StatusColors
 import pl.agh.meditracker.R
 
 enum class StockLevel { Normal, Low, Empty }
@@ -57,20 +51,22 @@ internal data class StatusStyle(val label: String, @param:RawRes val icon: Int, 
 @Composable
 internal fun statusStyle(status: DoseStatus): StatusStyle {
     val colors = MaterialTheme.colorScheme
+    val palette = LocalStatusColors.current
     return when (status) {
         DoseStatus.Pending -> StatusStyle("Oczekuje", R.raw.design_clock_24, colors.surfaceContainer, colors.onSurfaceVariant)
-        DoseStatus.Taken -> StatusStyle("Przyjęto", R.raw.design_check_20, SuccessContainer, Success)
+        DoseStatus.Taken -> StatusStyle("Przyjęto", R.raw.design_check_20, palette.successContainer, palette.success)
         DoseStatus.Skipped -> StatusStyle("Pominięto", R.raw.design_x_24, colors.surfaceContainer, colors.onSurfaceVariant)
         DoseStatus.Snoozed -> StatusStyle("Odroczono", R.raw.design_alarm_clock_24, colors.primaryContainer, colors.primary)
     }
 }
 
-private val SuccessOnDark = Color(0xFF8FD3A6)
-
 /** Kolor podpisu stanu dawki stojącego na tle karty (np. wpis w historii), a nie na tle odznaki. */
-fun statusTextColor(status: DoseStatus, colors: ColorScheme): Color = when (status) {
-    // Success jest ciemna (dobrana do jasnej odznaki); na ciemnej karcie potrzebna jasna zieleń
-    DoseStatus.Taken -> if (colors.surface.luminance() < 0.5f) SuccessOnDark else Success
+fun statusTextColor(
+    status: DoseStatus,
+    colors: ColorScheme,
+    palette: StatusColors = StatusColors.of(dark = colors.surface.luminance() < 0.5f, highContrast = false),
+): Color = when (status) {
+    DoseStatus.Taken -> palette.successText
     DoseStatus.Snoozed -> colors.primary
     DoseStatus.Pending, DoseStatus.Skipped -> colors.onSurfaceVariant
 }
@@ -120,7 +116,8 @@ fun StatusChip(status: DoseStatus, modifier: Modifier = Modifier) {
 
 @Composable
 fun WarningChip(text: String = "Niski zapas", modifier: Modifier = Modifier) {
-    AppChip(text, R.raw.design_triangle_alert_24, WarningContainer, Warning, modifier)
+    val palette = LocalStatusColors.current
+    AppChip(text, R.raw.design_triangle_alert_24, palette.warningContainer, palette.warning, modifier)
 }
 
 @Composable
@@ -132,10 +129,11 @@ fun StockIndicator(
     modifier: Modifier = Modifier,
 ) {
     val motion = AppMotion.current
+    val palette = LocalStatusColors.current
     val color by animateColorAsState(
         when (level) {
             StockLevel.Normal -> MaterialTheme.colorScheme.primary
-            StockLevel.Low -> Warning
+            StockLevel.Low -> palette.warning
             StockLevel.Empty -> MaterialTheme.colorScheme.error
         },
         motion.spec(),
@@ -163,7 +161,7 @@ fun StockIndicator(
                     stateDescription = "Zapas: ${(progress.coerceIn(0f, 1f) * 100).toInt()}%"
                 }
                 .clip(CircleShape)
-                .background(Line),
+                .background(palette.line),
         ) {
             Box(
                 Modifier
@@ -184,16 +182,21 @@ data class AlertColors(val container: Color, val content: Color, val message: Co
 
 // Tła ostrzeżenia, błędu i sukcesu są jasne w obu motywach, więc tekst na nich też jest stały i ciemny
 // (wcześniej treść brała onSurface, które w ciemnym motywie jest jasne, i była nieczytelna).
-fun alertColors(tone: AlertTone, colors: ColorScheme): AlertColors = when (tone) {
+// Z wysokim kontrastem w ciemnym motywie kontenery są ciemne, a tekst jasny (patrz StatusColors).
+fun alertColors(
+    tone: AlertTone,
+    colors: ColorScheme,
+    palette: StatusColors = StatusColors.of(dark = colors.surface.luminance() < 0.5f, highContrast = false),
+): AlertColors = when (tone) {
     AlertTone.Info -> AlertColors(colors.primaryContainer, colors.primary, colors.onSurface)
-    AlertTone.Warning -> AlertColors(WarningContainer, Warning, TextColor)
-    AlertTone.Error -> AlertColors(ErrorContainer, Error, TextColor)
-    AlertTone.Success -> AlertColors(SuccessContainer, Success, TextColor)
+    AlertTone.Warning -> AlertColors(palette.warningContainer, palette.warning, palette.message)
+    AlertTone.Error -> AlertColors(palette.errorContainer, palette.error, palette.message)
+    AlertTone.Success -> AlertColors(palette.successContainer, palette.success, palette.message)
 }
 
 @Composable
 fun AppAlert(title: String, message: String?, tone: AlertTone, modifier: Modifier = Modifier) {
-    val (container, content, messageColor) = alertColors(tone, MaterialTheme.colorScheme)
+    val (container, content, messageColor) = alertColors(tone, MaterialTheme.colorScheme, LocalStatusColors.current)
     val icon = when (tone) {
         AlertTone.Info -> R.raw.design_info_24
         AlertTone.Warning -> R.raw.design_triangle_alert_24
