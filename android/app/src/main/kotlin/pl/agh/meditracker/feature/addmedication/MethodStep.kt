@@ -26,11 +26,11 @@ fun MethodStep(viewModel: AddMedicationViewModel) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     StepColumn {
-        Caption("Wybierz sposób dodania leku")
+        Caption("Wybierz sposób dodania")
         IconBadge(R.raw.design_barcode_44, size = 88.dp, modifier = Modifier.padding(top = 8.dp))
         Text("Szybciej z kodem", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Zeskanuj kod kreskowy EAN z opakowania, aby wyszukać dane leku.",
+            "Zeskanuj kod kreskowy EAN z opakowania, aby wyszukać dane leku lub suplementu.",
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant,
         )

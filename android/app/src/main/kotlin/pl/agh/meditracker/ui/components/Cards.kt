@@ -169,6 +169,7 @@ fun MedicationCard(
     selected: Boolean? = null,
     // długie przytrzymanie (wejście w tryb zaznaczania); null = brak
     onLongClick: (() -> Unit)? = null,
+    @RawRes icon: Int = R.raw.design_pill_24,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
@@ -197,7 +198,7 @@ fun MedicationCard(
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(R.raw.design_pill_24)
+                IconBadge(icon)
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)

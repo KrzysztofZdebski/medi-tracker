@@ -71,6 +71,8 @@ fun AboutContent(version: String, syncing: Boolean, message: String?, onBack: ()
                 }
             }
             Caption("Źródło danych: Rejestr Produktów Leczniczych (Centrum e-Zdrowia), CC BY 4.0.")
+            Caption("Suplementy diety: Open Food Facts (openfoodfacts.org), licencja ODbL.")
+            Caption("Gdy kodu nie ma w katalogu, aplikacja pyta Open Food Facts (world.openfoodfacts.org). Zapytanie zawiera tylko zeskanowany kod; serwis widzi też adres IP urządzenia.")
             Caption("Ikony: Lucide (ISC, MIT)")
             Caption(catalogDate?.let { "Stan danych: $it" } ?: "Katalog nie został jeszcze pobrany.")
             SecondaryButton("Otwórz źródło danych", onSource)

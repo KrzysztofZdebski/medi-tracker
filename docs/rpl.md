@@ -315,7 +315,7 @@ Szczegóły produktu (`/medicinal-products/{id}`) zwracają **403**. Danych opak
 - cen i refundacji (są w obwieszczeniu refundacyjnym MZ, w XLSX);
 - informacji, czy lek jest faktycznie dostępny w aptekach, oraz o wycofaniach serii (te publikuje GIF);
 - zdjęć opakowań;
-- suplementów diety i wyrobów medycznych;
+- suplementów diety i wyrobów medycznych (suplementy dokleja do katalogu `build.py` z Open Food Facts, patrz [catalog.md](catalog.md); RPL ich nie zawiera);
 - ulotek i ChPL dla leków CEN (są na ema.europa.eu).
 
 ## Pułapki — podsumowanie

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import pl.agh.meditracker.data.repository.MedicationRepository
 import pl.agh.meditracker.model.Medication
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.Schedule
 import pl.agh.meditracker.ui.components.StockLevel
 import java.time.DayOfWeek
@@ -23,6 +24,7 @@ data class MedicationItem(
     val stockLevel: StockLevel,
     val stockProgress: Float,
     val daysText: String?,
+    val supplement: Boolean = false,
 )
 
 // Usunięcie czekające na „Cofnij” w snackbarze. Kolejne usunięcie, zanim snackbar zniknie, dołącza do tego samego
@@ -122,7 +124,8 @@ internal fun Medication.toItem(): MedicationItem {
     return MedicationItem(
         id = id,
         name = name,
-        subtitle = listOf(strength, form.lowercase()).filter { it.isNotBlank() }.joinToString(" · "),
+        // rodzaj podany tekstem, nie tylko ikoną
+        subtitle = listOf(if (kind == MedicationKind.Supplement) "Suplement" else "", strength, form.lowercase()).filter { it.isNotBlank() }.joinToString(" · "),
         scheduleText = scheduleText(schedule),
         stockText = unit.format(stock),
         stockLevel = when {
@@ -132,5 +135,6 @@ internal fun Medication.toItem(): MedicationItem {
         },
         stockProgress = if (stock == 0 || days == null) 0f else (days / 30f).coerceIn(0f, 1f),
         daysText = days?.let { "Około $it ${if (it == 1) "dzień" else "dni"} stosowania" },
+        supplement = kind == MedicationKind.Supplement,
     )
 }

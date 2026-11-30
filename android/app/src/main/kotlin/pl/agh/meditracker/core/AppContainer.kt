@@ -26,6 +26,7 @@ import pl.agh.meditracker.data.account.BackupSync
 import pl.agh.meditracker.data.account.KeystoreSecretBox
 import pl.agh.meditracker.data.account.api.HttpAccountApi
 import pl.agh.meditracker.data.catalog.CatalogRepository
+import pl.agh.meditracker.data.catalog.OpenFoodFactsClient
 import pl.agh.meditracker.data.repository.MedicationRepository
 import pl.agh.meditracker.data.settings.SettingsStore
 import pl.agh.meditracker.data.user.RoomMedicationStore
@@ -46,7 +47,7 @@ class AppContainer(
     // Wczytanie przed pierwszym ekranem i przed obsługą alarmu w zimnym procesie; to kilka małych tabel.
     // Room nie pozwala na zapytania w wątku UI, więc odczyt idzie na IO, a start czeka na wynik.
     val medications = MedicationRepository(store = store, initial = runBlocking(Dispatchers.IO) { store.load() })
-    val catalog = CatalogRepository(context.filesDir)
+    val catalog = CatalogRepository(context.filesDir, fallback = OpenFoodFactsClient(OkHttpClient())::find)
     val settings = SettingsStore(context)
     val reminders = ReminderScheduler(context, medications, settings)
     val widgets = TodayWidgetUpdater(context, medications)

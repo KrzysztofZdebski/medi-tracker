@@ -31,11 +31,11 @@ Projekt bazy danych aplikacji (Kotlin, Android, SQLite).
 - **Potok katalogu:** kontener `catalog` na serwerze mediTracker (codziennie o 05:17 UTC; wcześniej GitHub Actions) pobiera `overall.xml` z RPL i uruchamia `catalog/build.py`. Opcjonalnie dociąga też CSV z komunikatami bezpieczeństwa oraz PDF-y ChPL i EMA dla `dosage_guideline`. Wynikiem są pliki `leki.sqlite.gz` i `version.json`, które serwer udostępnia pod `/catalog/`. Potok przetwarza wyłącznie publiczne dane z RPL, bez danych osobowych.
 - **Telefon:**
   - `catalog.db`: początkowo kopiowany z assets APK, później podmieniany przez Worker;
-  - `user.db`: Room, tryb WAL;
+  - `user.db`: Room, tryb WAL; wersja 2 dodaje kolumnę `kind` (`Drug`/`Supplement`) w `medication` i `med_kind` w `history_entry` (migracja `MIGRATION_1_2`, schematy w `android/app/schemas/`);
   - konto (opcjonalne): plik `account.xml` z tokenem sesji i kluczem danych (DEK), zaszyfrowanymi kluczem z Android Keystore;
   - warstwa repozytoriów, z której korzystają UI, powiadomienia i skaner.
   
-  Do sieci aplikacja wychodzi w trzech sytuacjach: do serwera mediTracker (konto, kopia zapasowa, aktualizacja katalogu) i do API JSON RPL dla kodów spoza katalogu. Skanowanie i przypomnienia działają bez sieci i bez konta.
+  Do sieci aplikacja wychodzi w trzech sytuacjach: do serwera mediTracker (konto, kopia zapasowa, aktualizacja katalogu) i, dla kodów spoza katalogu, do Open Food Facts (zapytanie na żywo opisane w [catalog.md](catalog.md)). Skanowanie i przypomnienia działają bez sieci i bez konta.
 
 ### Katalog (`catalog.db`)
 
@@ -331,7 +331,7 @@ erDiagram
    - offline: wpis dostaje status PENDING, a WorkManager odpyta API, gdy pojawi się sieć. Użytkownik od razu dostaje formularz ręczny. Gdy odpowiedź przyjdzie, aplikacja zaproponuje połączenie wpisu z lekiem z RPL.
 6. **Formularz ręczny.** Tworzy `medication` z `origin = MANUAL` i wpis w `user_barcode`.
 
-Kroki 2–3 obsłużą praktycznie każdy skan leku dostępnego w Polsce, w pełni offline. Do sieci trafiają tylko kody spoza snapshotu: opakowania nowsze niż katalog oraz produkty spoza RPL. RPL nie obejmuje suplementów diety ani wyrobów medycznych, a użytkownicy będą je skanować; po pierwszym razie trafią do `user_barcode`.
+Kroki 2–3 obsłużą praktycznie każdy skan leku dostępnego w Polsce, w pełni offline. Do sieci trafiają tylko kody spoza snapshotu: opakowania nowsze niż katalog oraz produkty spoza RPL. RPL nie obejmuje suplementów diety ani wyrobów medycznych, a użytkownicy będą je skanować. Suplementy z Open Food Facts są doklejone do tego samego pliku katalogu (`kod.zrodlo = 'off'`, ujemne ID, patrz [catalog.md](catalog.md)), więc Q1 zwraca je offline; wyroby medyczne i suplementy spoza OFF po pierwszym razie trafiają do `user_barcode`.
 
 ### 4.3 Zasady cache (`barcode_lookup_cache`)
 

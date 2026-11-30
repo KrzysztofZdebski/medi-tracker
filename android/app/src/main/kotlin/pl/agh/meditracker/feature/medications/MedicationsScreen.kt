@@ -186,6 +186,7 @@ fun MedicationsContent(
                                 onClick = { if (selecting) onToggle(item.id) else onOpenMedication(item.id) },
                                 selected = if (selecting) item.id in state.selected else null,
                                 onLongClick = { onToggle(item.id) },
+                                icon = if (item.supplement) R.raw.design_leaf_24 else R.raw.design_pill_24,
                                 // alternatywa dla przesunięcia: akcja „Usuń” w menu czytnika ekranu
                                 modifier = if (selecting) Modifier else Modifier.semantics {
                                     customActions = listOf(CustomAccessibilityAction("Usuń") { onRemove(item.id); true })

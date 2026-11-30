@@ -14,6 +14,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 // Dane użytkownika (user.db), osobno od katalogu leków, żeby podmiana katalogu nie mogła ich dotknąć.
 // Nazwy tabel jak w docs/baza-danych.md; na razie tylko to, co obsługuje aplikacja.
@@ -39,6 +41,8 @@ data class MedicationColumns(
     @ColumnInfo(name = "package_size") val packageSize: String?,
     val stock: Int,
     @ColumnInfo(name = "refill_threshold") val refillThreshold: Int,
+    // nazwa MedicationKind; suplement ma pustą moc (strength zostaje NOT NULL)
+    @ColumnInfo(defaultValue = "'Drug'") val kind: String = "Drug",
 )
 
 @Entity(tableName = "medication", primaryKeys = ["id"])
@@ -182,13 +186,21 @@ interface UserDao {
 
 @Database(
     entities = [MedicationRow::class, ScheduleRow::class, DoseLogRow::class, HistoryRow::class],
-    version = 1,
+    version = 2,
 )
 abstract class UserDatabase : RoomDatabase() {
     abstract fun dao(): UserDao
 
     companion object {
         fun open(context: Context): UserDatabase =
-            Room.databaseBuilder(context, UserDatabase::class.java, "user.db").build()
+            Room.databaseBuilder(context, UserDatabase::class.java, "user.db").addMigrations(MIGRATION_1_2).build()
+    }
+}
+
+// rodzaj produktu (lek albo suplement); dotychczasowe wiersze, także w historii, to leki
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE medication ADD COLUMN kind TEXT NOT NULL DEFAULT 'Drug'")
+        db.execSQL("ALTER TABLE history_entry ADD COLUMN med_kind TEXT NOT NULL DEFAULT 'Drug'")
     }
 }
