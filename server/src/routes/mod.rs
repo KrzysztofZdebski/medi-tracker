@@ -86,13 +86,28 @@ pub async fn issue_code(
         "reset" => (
             "mediTracker: kod resetowania hasła",
             format!(
-                "Twój kod resetowania hasła: {code}. Wygasa za 15 minut. \
-                 Jeśli to nie Ty, zignoruj tę wiadomość."
+                "Cześć!\n\n\
+                 Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta mediTracker. \
+                 Oto Twój kod:\n\n\
+                 {code}\n\n\
+                 Wpisz go w aplikacji. Kod wygasa za 15 minut.\n\n\
+                 Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło pozostaje bez zmian.\n\n\
+                 Pozdrawiamy,\n\
+                 mediTracker"
             ),
         ),
         _ => (
             "mediTracker: kod potwierdzający",
-            format!("Twój kod: {code}. Wygasa za 15 minut."),
+            format!(
+                "Cześć!\n\n\
+                 Dziękujemy za założenie konta w mediTracker. \
+                 Oto kod, który potwierdza Twój adres e-mail:\n\n\
+                 {code}\n\n\
+                 Wpisz go w aplikacji, żeby dokończyć rejestrację. Kod wygasa za 15 minut.\n\n\
+                 Jeśli to nie Ty zakładasz konto, zignoruj tę wiadomość.\n\n\
+                 Pozdrawiamy,\n\
+                 mediTracker"
+            ),
         ),
     };
     send_mail_detached(state, email, subject, body);

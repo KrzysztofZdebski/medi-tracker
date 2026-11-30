@@ -22,6 +22,7 @@ import pl.agh.meditracker.data.settings.SettingsStore
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.Schedule
 import pl.agh.meditracker.reminder.TestApp
 import java.io.ByteArrayOutputStream
@@ -86,6 +87,43 @@ class SnapshotTest {
         assertEquals(store.load(), otherStore.load())
         assertEquals(original.medications.toSet(), other.dao().allMedications().toSet())
         assertEquals(original, otherStore.dump(settings))
+    }
+
+    @Test fun supplementWithEmptyStrengthRoundTrips() {
+        val repo = MedicationRepository(clock, store)
+        val supplement = repo.add(metformina.copy(name = "Witamina C", strength = "", form = "żelki", unit = DoseUnit.Gummy, kind = MedicationKind.Supplement))
+        repo.setDoseStatus(supplement.id, today, morning, DoseStatus.Taken)
+        runBlocking { repo.awaitWrites() }
+        val original = store.dump(settings)
+        assertEquals(listOf("Supplement"), original.medications.map { it.medication.kind })
+        assertEquals(listOf("Supplement"), original.history.map { it.medication.kind })
+
+        val decoded = SnapshotCodec.decode(SnapshotCodec.encode(original, Instant.EPOCH))
+        assertEquals(original, decoded)
+        otherStore.replaceAll(decoded)
+        val loaded = otherStore.load()
+        assertEquals(MedicationKind.Supplement, loaded.medications.single().kind)
+        assertEquals("", loaded.medications.single().strength)
+        assertEquals(DoseUnit.Gummy, loaded.medications.single().unit)
+        assertEquals(MedicationKind.Supplement, loaded.history.single().medication.kind)
+    }
+
+    @Test fun oldBackupWithoutKindLoadsAsDrugs() {
+        seed()
+        // kopia sprzed suplementów: JSON bez żadnego klucza „kind” ani „med_kind”
+        val text = String(java.util.zip.GZIPInputStream(SnapshotCodec.encode(store.dump(settings), Instant.EPOCH).inputStream()).readBytes())
+        val old = Regex(",\"(med_)?kind\":\"Drug\"").replace(text, "")
+        assertTrue(!old.contains("kind"))
+        val decoded = SnapshotCodec.decode(gzip(old))
+        assertTrue(decoded.medications.all { it.medication.kind == "Drug" })
+        assertTrue(decoded.history.all { it.medication.kind == "Drug" })
+        assertEquals(store.dump(settings), decoded)
+    }
+
+    @Test fun decodeRejectsUnknownKind() {
+        seed()
+        val text = String(java.util.zip.GZIPInputStream(SnapshotCodec.encode(store.dump(settings), Instant.EPOCH).inputStream()).readBytes())
+        assertThrowsUnsupported { SnapshotCodec.decode(gzip(text.replace("\"kind\":\"Drug\"", "\"kind\":\"Vitamin\""))) }
     }
 
     @Test fun decodeRejectsUnknownFormat() {

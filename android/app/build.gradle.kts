@@ -13,8 +13,8 @@ android {
         applicationId = "pl.agh.meditracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
 
         // adres serwera kont/kopii/katalogu; nadpisanie: -PserverUrl=http://10.0.2.2:8765 (bez końcowego ukośnika)
         val serverUrl = (project.findProperty("serverUrl") as String?)

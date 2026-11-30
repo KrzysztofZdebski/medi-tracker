@@ -21,6 +21,7 @@ import pl.agh.meditracker.data.settings.SettingsStore
 import pl.agh.meditracker.feature.addmedication.*
 import pl.agh.meditracker.feature.history.HistoryCard
 import pl.agh.meditracker.model.Medication
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.HistoryEntry
 import pl.agh.meditracker.ui.components.*
 import pl.agh.meditracker.R
@@ -62,17 +63,19 @@ fun MedicationDetailsContent(
     val id = medication.id
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
+    val supplement = medication.kind == MedicationKind.Supplement
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Szczegóły leku", onBack = onBack)
+        AppTopBar(if (supplement) "Szczegóły suplementu" else "Szczegóły leku", onBack = onBack)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                DesignBadge(R.raw.design_pill_36, size = 64.dp, iconSize = 36.dp)
+                DesignBadge(if (supplement) R.raw.design_leaf_24 else R.raw.design_pill_36, size = 64.dp, iconSize = 36.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(medication.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                    Text("${medication.strength} · ${medication.form}", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    // rodzaj podany tekstem, nie tylko ikoną; pusta moc nie zostawia pustego członu
+                    Text(listOf(if (supplement) "Suplement" else "", medication.strength, medication.form).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                 }
             }
             DetailsCard(spacing = 12.dp) {
@@ -80,7 +83,7 @@ fun MedicationDetailsContent(
                 StockIndicator(
                     medication.unit.format(medication.stock),
                     when { medication.stock == 0 -> StockLevel.Empty; medication.stock <= medication.refillThreshold -> StockLevel.Low; else -> StockLevel.Normal },
-                    medication.stock.toFloat() / maxOf(initialStock(null, medication.packageSize.orEmpty()), medication.stock, 1),
+                    medication.stock.toFloat() / maxOf(initialStock(null, medication.packageSize.orEmpty(), medication.kind), medication.stock, 1),
                     medication.daysLeft?.let(::formatDaysLeft),
                 )
                 Text("Według zapisanego harmonogramu.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -103,7 +106,7 @@ fun MedicationDetailsContent(
                     )
                 }
             }
-            SectionHeading("Informacje o leku")
+            SectionHeading(if (supplement) "Informacje o suplemencie" else "Informacje o leku")
             DetailsCard(merge = true) {
                 Text(medication.manufacturer ?: "Producent nie został podany", color = colors.onSurfaceVariant)
                 Text(medication.ean?.let { "EAN $it" } ?: "Kod EAN nie został podany", color = colors.onSurfaceVariant)
@@ -120,7 +123,7 @@ fun MedicationDetailsContent(
     when (sheet) {
         "refill" -> RefillSheet(medication, { onRefill(it); sheet = null }, { sheet = null })
         "delete" -> AppBottomSheet({ sheet = null }, title = "Usunąć lek?") {
-            Text("${medication.name} ${medication.strength}", style = MaterialTheme.typography.titleMedium)
+            Text("${medication.name} ${medication.strength}".trim(), style = MaterialTheme.typography.titleMedium)
             Text("Lek zniknie z Twojej listy, a przyszłe przypomnienia zostaną wyłączone. Dotychczasowa historia pozostanie w dzienniku.", color = colors.onSurfaceVariant)
             PrimaryButton("Anuluj", { sheet = null })
             DestructiveButton("Usuń lek", { sheet = null; onRemove() })
@@ -146,9 +149,9 @@ private fun DetailsCard(spacing: androidx.compose.ui.unit.Dp = 16.dp, merge: Boo
 
 @Composable
 private fun RefillSheet(medication: Medication, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
-    var amount by rememberSaveable { mutableIntStateOf(initialStock(null, medication.packageSize.orEmpty()).coerceAtLeast(1)) }
+    var amount by rememberSaveable { mutableIntStateOf(initialStock(null, medication.packageSize.orEmpty(), medication.kind).coerceAtLeast(1)) }
     AppBottomSheet(onDismiss, title = "Uzupełnij zapas") {
-        Text("${medication.name} ${medication.strength}", style = MaterialTheme.typography.titleMedium)
+        Text("${medication.name} ${medication.strength}".trim(), style = MaterialTheme.typography.titleMedium)
         Caption("Aktualnie: ${medication.unit.format(medication.stock)}")
         Caption("Ile ${medication.unit.many} dodajesz?")
         NumberStepper(amount.toString(), { amount = (amount - 1).coerceAtLeast(1) }, { amount = (amount + 1).coerceAtMost(99999) })

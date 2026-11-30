@@ -32,6 +32,7 @@ import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
 import pl.agh.meditracker.ui.components.AppBottomSheet
 import pl.agh.meditracker.ui.components.AppTextButton
+import pl.agh.meditracker.ui.components.ChoiceChip
 import pl.agh.meditracker.ui.components.IconBadge
 import pl.agh.meditracker.ui.components.NumberStepper
 import pl.agh.meditracker.ui.components.PrimaryButton
@@ -101,7 +102,7 @@ private fun ConfirmSheet(
 ) {
     val med = dose.medication
     val qty = med.schedule.doseQty
-    Text("${med.name} ${med.strength}", style = MaterialTheme.typography.titleMedium)
+    Text("${med.name} ${med.strength}".trim(), style = MaterialTheme.typography.titleMedium)
     Muted("${med.unit.format(qty)} · planowana godzina ${dose.time.hhmm()}")
     Text(
         "Po potwierdzeniu zapas zmieni się z ${med.stock} na ${med.unit.format((med.stock - qty).coerceAtLeast(0))}.",
@@ -120,7 +121,7 @@ private fun SnoozeSheet(dose: Dose, onSnooze: (Dose, Int) -> Unit, onDismiss: ()
     Muted("Kiedy przypomnieć o tej dawce?")
     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         snoozeOptions.forEach { option ->
-            SnoozeChip("$option min", option == minutes, { minutes = option }, Modifier.weight(1f), spoken = "$option minut")
+            ChoiceChip("$option min", option == minutes, { minutes = option }, Modifier.weight(1f), spoken = "$option minut")
         }
     }
     Text(
@@ -130,26 +131,6 @@ private fun SnoozeSheet(dose: Dose, onSnooze: (Dose, Int) -> Unit, onDismiss: ()
     )
     PrimaryButton("Zapisz · za $minutes minut", { onSnooze(dose, minutes) })
     SecondaryButton("Anuluj", onDismiss)
-}
-
-@Composable
-private fun SnoozeChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, spoken: String = text) {
-    val colors = MaterialTheme.colorScheme
-    // wybór jednej opcji: rola przycisku opcji i stan zaznaczenia, a nie tylko kolor wypełnienia
-    val isSelected = selected
-    Surface(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp).semantics {
-            role = Role.RadioButton
-            this.selected = isSelected
-            contentDescription = spoken
-        },
-        shape = CircleShape,
-        color = if (selected) colors.primary else colors.surfaceContainer,
-        contentColor = if (selected) colors.onPrimary else colors.primary,
-    ) {
-        Box(contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelLarge) }
-    }
 }
 
 @Composable

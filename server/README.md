@@ -4,7 +4,7 @@ Mały serwer (Rust, axum, SQLite) dla aplikacji mediTracker. Robi trzy rzeczy:
 
 - konta z weryfikacją e-mail (kod 6 cyfr) i odzyskiwaniem hasła,
 - przechowuje **zaszyfrowaną** kopię zapasową danych użytkownika (serwer nigdy nie zna haseł ani kluczy, tylko szyfrogram),
-- serwuje publiczny katalog leków (`/catalog/...`), budowany codziennie z Rejestru Produktów Leczniczych.
+- serwuje publiczny katalog leków (`/catalog/...`), budowany codziennie z Rejestru Produktów Leczniczych i suplementów z Open Food Facts.
 
 Specyfikacja: `docs/superpowers/specs/2026-11-11-accounts-backup-server-design.md`.
 
@@ -82,11 +82,11 @@ Skrypt pakuje `server/` (bez `target` i `.env`) oraz `catalog/` przez `ssh kryzy
 Projekt Compose `meditracker`:
 
 - `api` – obraz z `server/Dockerfile` (użytkownik nie-root, uid 10001), port **tylko** `127.0.0.1:8765` -> 8080, wolumeny `meditracker-data:/data` i `meditracker-catalog:/catalog:ro`,
-- `catalog` – obraz z `server/catalog-job/Dockerfile` (budowany z korzenia repozytorium, kopiuje `catalog/`).
+- `catalog` – obraz z `server/catalog-job/Dockerfile` (budowany z korzenia repozytorium, kopiuje `catalog/`), wolumeny `meditracker-catalog:/catalog` i prywatny `meditracker-catalog-cache:/cache` (cache suplementów OFF, nie jest serwowany).
 
 ### Katalog leków
 
-Kontener `catalog` buduje katalog przy pierwszym starcie (jeśli brak `version.json`), a potem codziennie o **05:17 UTC**: `test_build.py`, pobranie eksportu RPL (~100 MB), `build.py`. Pliki w `/catalog` podmieniane są atomowo, najpierw `leki.sqlite.gz`, potem `version.json`, i tylko gdy wszystkie kroki się udały. Błąd budowania jest logowany (`catalog build FAILED, keeping previous files`), a stare pliki zostają. Logi: `ssh kryzys-server docker logs meditracker-catalog-1`.
+Kontener `catalog` buduje katalog przy pierwszym starcie (jeśli brak `version.json` albo ustawiono `BUILD_ON_START`), a potem codziennie o **05:17 UTC**: `test_build.py`, odświeżenie cache suplementów z Open Food Facts (tylko gdy ma 7 dni lub więcej, ~1,5 GB, best effort), pobranie eksportu RPL (~100 MB), `build.py`. Szczegóły: [docs/catalog.md](../docs/catalog.md). Pliki w `/catalog` podmieniane są atomowo, najpierw `leki.sqlite.gz`, potem `version.json`, i tylko gdy wszystkie kroki się udały. Błąd budowania jest logowany (`catalog build FAILED, keeping previous files`), a stare pliki zostają. Logi: `ssh kryzys-server docker logs meditracker-catalog-1`.
 
 ### Funnel (dostęp z internetu)
 
