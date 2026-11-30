@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.ui.theme.AppMotion
-import pl.agh.meditracker.ui.theme.Warning
+import pl.agh.meditracker.ui.theme.LocalStatusColors
 
 @Composable
 fun DoseCard(
@@ -175,7 +175,7 @@ fun MedicationCard(
     val borderColor = when {
         selected == true -> colors.primary
         stockLevel == StockLevel.Normal -> colors.outlineVariant
-        stockLevel == StockLevel.Low -> Warning
+        stockLevel == StockLevel.Low -> LocalStatusColors.current.warning
         else -> colors.error
     }
     // poziom zapasu (kolor ramki) czyta ikona w StockIndicator, więc tu tylko rola, stan zaznaczenia i etykiety akcji

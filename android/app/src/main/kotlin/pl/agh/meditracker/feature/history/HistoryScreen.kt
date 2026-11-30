@@ -22,6 +22,7 @@ import pl.agh.meditracker.model.HistoryEntry
 import pl.agh.meditracker.ui.components.*
 import pl.agh.meditracker.R
 import pl.agh.meditracker.ui.theme.AppMotion
+import pl.agh.meditracker.ui.theme.LocalStatusColors
 import pl.agh.meditracker.ui.theme.itemMotion
 import androidx.compose.foundation.shape.CircleShape
 
@@ -97,7 +98,7 @@ fun HistoryCard(entries: List<HistoryEntry>) {
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${formatTime(entry.time)} · ${entry.medication.name}", style = MaterialTheme.typography.bodyLarge)
-                        Text("${entry.medication.unit.format(entry.medication.schedule.doseQty)} · ${style.label}", style = MaterialTheme.typography.bodyMedium, color = statusTextColor(entry.status, colors))
+                        Text("${entry.medication.unit.format(entry.medication.schedule.doseQty)} · ${style.label}", style = MaterialTheme.typography.bodyMedium, color = statusTextColor(entry.status, colors, LocalStatusColors.current))
                     }
                 }
                 if (entries.size == 1) {

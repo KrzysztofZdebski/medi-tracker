@@ -9,9 +9,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.agh.meditracker.data.settings.AppTheme
@@ -69,6 +73,68 @@ private val darkColors = darkColorScheme(
     error = Color(0xFFFFB4AB), errorContainer = Color(0xFF642520),
 )
 
+// Wysoki kontrast: ColorScheme dla każdego motywu (progi 7:1 dla tekstu i 3:1 dla obramowań sprawdza ColorsTest).
+private val highContrastColors = lightColorScheme(
+    primary = Color(0xFF0B4A3D), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCEFE7), onPrimaryContainer = Color(0xFF052A21),
+    secondary = Color(0xFF1F4A3F), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCFE7DC), onSecondaryContainer = Color(0xFF052A21),
+    background = Color.White, onBackground = Color.Black,
+    surface = Color.White, onSurface = Color.Black,
+    surfaceContainer = Color(0xFFF0F0F0), surfaceContainerLow = Color.White,
+    surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFF0F0F0),
+    onSurfaceVariant = Color(0xFF2E2E2E), outline = Color(0xFF3D3D3D), outlineVariant = Color(0xFF6B6B6B),
+    error = Color(0xFF9B0000), onError = Color.White, errorContainer = Color(0xFFFDE7E7), onErrorContainer = Color(0xFF410000),
+)
+
+private val highContrastDarkColors = darkColorScheme(
+    primary = Color(0xFF9FE8CF), onPrimary = Color(0xFF00251C),
+    primaryContainer = Color(0xFF0B3D31), onPrimaryContainer = Color.White,
+    secondary = Color(0xFFBFE3D5), onSecondary = Color(0xFF00251C),
+    secondaryContainer = Color(0xFF14463A), onSecondaryContainer = Color.White,
+    background = Color.Black, onBackground = Color.White,
+    surface = Color.Black, onSurface = Color.White,
+    surfaceContainer = Color(0xFF262626), surfaceContainerLow = Color.Black,
+    surfaceContainerHigh = Color(0xFF2E2E2E), surfaceContainerHighest = Color(0xFF383838),
+    onSurfaceVariant = Color(0xFFE0E0E0), outline = Color(0xFFB3B3B3), outlineVariant = Color(0xFF7A7A7A),
+    error = Color(0xFFFFA8A0), onError = Color.Black, errorContainer = Color(0xFF4A0D09), onErrorContainer = Color.White,
+)
+
+/**
+ * Kolory spoza [androidx.compose.material3.ColorScheme]: ostrzeżenie, błąd i sukces (komunikaty, odznaki, zapas)
+ * oraz tor paska zapasu. Normalnie to stałe z góry pliku; z wysokim kontrastem osobne wartości dla jasnego i ciemnego motywu.
+ * [message] to tekst na kontenerach, [successText] to „Przyjęto” stojące wprost na tle karty.
+ */
+@Immutable
+class StatusColors(
+    val warning: Color, val warningContainer: Color,
+    val success: Color, val successContainer: Color, val successText: Color,
+    val error: Color, val errorContainer: Color,
+    val message: Color, val line: Color,
+) {
+    companion object {
+        private val standard = StatusColors(Warning, WarningContainer, Success, SuccessContainer, Success, Error, ErrorContainer, TextColor, Line)
+        // Success jest ciemna (dobrana do jasnej odznaki); na ciemnej karcie potrzebna jasna zieleń
+        private val standardDark = StatusColors(Warning, WarningContainer, Success, SuccessContainer, Color(0xFF8FD3A6), Error, ErrorContainer, TextColor, Line)
+        private val hcLight = StatusColors(
+            Color(0xFF5C3D00), Color(0xFFFFF4CC), Color(0xFF0E4A24), Color(0xFFE0F5E7), Color(0xFF0E4A24),
+            Color(0xFF9B0000), Color(0xFFFDE7E7), Color.Black, Color(0xFF6B6B6B),
+        )
+        // ciemny wysoki kontrast ma ciemne kontenery, więc jasne kolory działają i na nich, i wprost na czarnym tle
+        private val hcDark = StatusColors(
+            Color(0xFFFFD479), Color(0xFF3A2A00), Color(0xFF8BE0A4), Color(0xFF0C3A1D), Color(0xFF8BE0A4),
+            Color(0xFFFFA8A0), Color(0xFF4A0D09), Color.White, Color(0xFF7A7A7A),
+        )
+
+        fun of(dark: Boolean, highContrast: Boolean) = when {
+            highContrast -> if (dark) hcDark else hcLight
+            else -> if (dark) standardDark else standard
+        }
+    }
+}
+
+val LocalStatusColors = staticCompositionLocalOf { StatusColors.of(dark = false, highContrast = false) }
+
 private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
@@ -91,11 +157,31 @@ private val shapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** `reducedMotion` domyślnie z ustawień Androida („Usuń animacje”); trafia do [LocalReducedMotion]. */
+/**
+ * Ustawienia dostępności tylko dla aplikacji: [highContrast] (palety o wysokim kontraście), [fontScale] (`null` = skala z systemu)
+ * i [appReducedMotion]. `reducedMotion` domyślnie z ustawień Androida („Usuń animacje”); ruch jest ograniczony,
+ * gdy włączone jest któreś z dwóch. Wynik trafia do [LocalReducedMotion].
+ */
 @Composable
-fun MediTrackerTheme(theme: AppTheme = AppTheme.Light, reducedMotion: Boolean = rememberReducedMotion(), content: @Composable () -> Unit) {
+fun MediTrackerTheme(
+    theme: AppTheme = AppTheme.Light,
+    reducedMotion: Boolean = rememberReducedMotion(),
+    highContrast: Boolean = false,
+    fontScale: Float? = null,
+    appReducedMotion: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val dark = when (theme) { AppTheme.System -> isSystemInDarkTheme(); AppTheme.Dark -> true; AppTheme.Light -> false }
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
-        MaterialTheme(colorScheme = if (dark) darkColors else colors, typography = typography, shapes = shapes, content = content)
+    val scheme = when {
+        highContrast -> if (dark) highContrastDarkColors else highContrastColors
+        else -> if (dark) darkColors else colors
+    }
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalReducedMotion provides (reducedMotion || appReducedMotion),
+        LocalStatusColors provides StatusColors.of(dark, highContrast),
+        LocalDensity provides Density(density.density, fontScale ?: density.fontScale),
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes, content = content)
     }
 }

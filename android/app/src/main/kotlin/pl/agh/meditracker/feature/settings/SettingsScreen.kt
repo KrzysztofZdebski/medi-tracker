@@ -31,7 +31,7 @@ import pl.agh.meditracker.data.settings.*
 import pl.agh.meditracker.ui.components.*
 import pl.agh.meditracker.feature.addmedication.Caption
 
-fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.2"
+fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.3"
 
 @Composable
 fun rememberNotificationAccess(refreshKey: Any? = null): NotificationAccess {
@@ -44,7 +44,7 @@ fun rememberNotificationAccess(refreshKey: Any? = null): NotificationAccess {
 }
 
 @Composable
-fun SettingsScreen(onAccount: (AccountState) -> Unit, onNotifications: () -> Unit, onCalendar: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(onAccount: (AccountState) -> Unit, onNotifications: () -> Unit, onCalendar: () -> Unit, onAccessibility: () -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as MediTrackerApp).container
     val settings = container.settings
@@ -55,7 +55,7 @@ fun SettingsScreen(onAccount: (AccountState) -> Unit, onNotifications: () -> Uni
     SettingsContent(preferences, access, appVersion(context), accountState, { onAccount(accountState) }, onNotifications,
         onSound = { NotificationController(context).openSettings(channel = true) },
         onAbout = onAbout, onSnooze = { settings.snoozeMinutes = it }, onTheme = { settings.theme = it },
-        calendarEnabled = calendar.enabled, onCalendar = onCalendar,
+        calendarEnabled = calendar.enabled, onCalendar = onCalendar, onAccessibility = onAccessibility,
         banner = { SyncConflictBanner(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) })
 }
 
@@ -65,7 +65,7 @@ fun SettingsContent(
     accountState: AccountState, onAccount: () -> Unit,
     onNotifications: () -> Unit, onSound: () -> Unit, onAbout: () -> Unit,
     onSnooze: (Int) -> Unit, onTheme: (AppTheme) -> Unit,
-    calendarEnabled: Boolean = false, onCalendar: () -> Unit = {},
+    calendarEnabled: Boolean = false, onCalendar: () -> Unit = {}, onAccessibility: () -> Unit = {},
     banner: @Composable () -> Unit = {},
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,7 +91,10 @@ fun SettingsContent(
                     "Kalendarz", if (calendarEnabled) "Dawki w kalendarzu telefonu" else "Wyłączony", onCalendar)
             }
             Text("Wygląd", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
-            SettingsCard { SettingRow(R.raw.design_moon_24, "Motyw aplikacji", preferences.theme.label, { sheet = "theme" }) }
+            SettingsCard {
+                SettingRow(R.raw.design_moon_24, "Motyw aplikacji", preferences.theme.label, { sheet = "theme" })
+                SettingRow(R.raw.design_accessibility_24, "Dostępność", accessibilitySummary(preferences), onAccessibility)
+            }
             Text("O aplikacji", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
             SettingsCard { SettingRow(R.raw.design_info_24, "Informacje o aplikacji", "mediTracker · wersja $version", onAbout) }
             Caption("Leki i historia są zapisane lokalnie na tym urządzeniu.")
