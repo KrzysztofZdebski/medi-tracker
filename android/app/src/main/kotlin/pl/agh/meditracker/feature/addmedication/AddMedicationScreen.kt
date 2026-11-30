@@ -135,7 +135,7 @@ private fun title(state: AddMedicationUiState): String {
 private fun DiscardSheet(onContinue: () -> Unit, onDiscard: () -> Unit) {
     AppBottomSheet(onDismiss = onContinue, title = "Odrzucić zmiany?") {
         Text(
-            "Dane tego leku nie zostały jeszcze zapisane. Możesz wrócić do formularza i dokończyć dodawanie.",
+            "Dane tego produktu nie zostały jeszcze zapisane. Możesz wrócić do formularza i dokończyć dodawanie.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
