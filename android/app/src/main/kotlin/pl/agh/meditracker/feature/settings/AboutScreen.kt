@@ -71,7 +71,7 @@ fun AboutContent(version: String, syncing: Boolean, message: String?, onBack: ()
                 }
             }
             Caption("Źródło danych: Rejestr Produktów Leczniczych (Centrum e-Zdrowia), CC BY 4.0.")
-            Caption("Ikony: Lucide (ISC)")
+            Caption("Ikony: Lucide (ISC, MIT)")
             Caption(catalogDate?.let { "Stan danych: $it" } ?: "Katalog nie został jeszcze pobrany.")
             SecondaryButton("Otwórz źródło danych", onSource)
             PrimaryButton(if (syncing) "Aktualizowanie katalogu…" else "Aktualizuj katalog leków", onSync, enabled = !syncing, loading = syncing)
