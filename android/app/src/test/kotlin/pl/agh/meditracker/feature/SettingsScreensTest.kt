@@ -336,6 +336,11 @@ class SettingsScreensTest {
         val actions = mutableListOf<String>()
         compose.setContent { MediTrackerTheme { AboutContent("0.1", false, null, {}, { actions += "source" }, { actions += "sync" }) } }
         compose.onNodeWithText("Wersja 0.1 · projekt studencki").assertIsDisplayed()
+        compose.onNodeWithText("Suplementy diety: Open Food Facts (openfoodfacts.org), licencja ODbL.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(
+            "Gdy kodu nie ma w katalogu, aplikacja pyta Open Food Facts (world.openfoodfacts.org). " +
+                "Zapytanie zawiera tylko zeskanowany kod; serwis widzi też adres IP urządzenia.",
+        ).performScrollTo().assertIsDisplayed()
         screenshot("settings-about")
         compose.onNodeWithText("Otwórz źródło danych").performScrollTo().performClick()
         compose.onNodeWithText("Aktualizuj katalog leków").performScrollTo().performClick()

@@ -31,7 +31,7 @@ import pl.agh.meditracker.data.settings.*
 import pl.agh.meditracker.ui.components.*
 import pl.agh.meditracker.feature.addmedication.Caption
 
-fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.3"
+fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.4"
 
 @Composable
 fun rememberNotificationAccess(refreshKey: Any? = null): NotificationAccess {
