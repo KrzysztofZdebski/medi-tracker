@@ -59,7 +59,7 @@ fun AddMedicationContent(state: AddMedicationUiState, viewModel: AddMedicationVi
     }
     val motion = AppMotion.current
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        AppTopBar(title(state), onBack = viewModel::back, designIcons = state.editingId != null)
+        AppTopBar(title(state), onBack = viewModel::back)
         StepProgress(state)
         // głębokość historii mówi, czy idziemy dalej (wjazd z prawej), czy wracamy (z lewej)
         AnimatedContent(

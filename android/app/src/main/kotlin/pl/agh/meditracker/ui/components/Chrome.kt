@@ -10,17 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Medication
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -39,7 +30,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.RawRes
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,23 +54,20 @@ fun AppTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    designIcons: Boolean = false,
-    largeTitle: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         // tytuł ekranu jest nagłówkiem, więc TalkBack pozwala przeskakiwać do niego gestem nawigacji po nagłówkach
-        title = { Text(title, Modifier.semantics { heading() }, style = if (largeTitle) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        expandedHeight = if (designIcons) 72.dp else 64.dp,
+        title = { Text(title, Modifier.semantics { heading() }, style = if (onBack == null && onClose == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        expandedHeight = 72.dp,
         modifier = modifier,
         navigationIcon = {
             when {
                 onBack != null -> IconButton(onClick = onBack) {
-                    if (designIcons) DesignIcon(R.raw.design_back_24, 24.dp, "Wstecz", tint = MaterialTheme.colorScheme.primary)
-                    else Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Wstecz")
+                    DesignIcon(R.raw.design_back_24, 24.dp, "Wstecz", tint = MaterialTheme.colorScheme.primary)
                 }
                 onClose != null -> IconButton(onClick = onClose) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Zamknij")
+                    DesignIcon(R.raw.design_x_24, 24.dp, "Zamknij")
                 }
             }
         },
@@ -93,31 +81,29 @@ fun AppTopBar(
 }
 
 @Composable
-fun NotificationsAction(designIcon: Boolean = false, onClick: () -> Unit) {
+fun NotificationsAction(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        if (designIcon) DesignIcon(R.raw.design_bell_24, 24.dp, "Powiadomienia", tint = MaterialTheme.colorScheme.primary)
-        else Icon(Icons.Outlined.Notifications, contentDescription = "Powiadomienia")
+        DesignIcon(R.raw.design_bell_24, 24.dp, "Powiadomienia", tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 private val bottomItems = listOf(
-    "Dzisiaj" to Icons.Outlined.Home,
-    "Leki" to Icons.Outlined.Medication,
-    "Historia" to Icons.Outlined.History,
-    "Ustawienia" to Icons.Outlined.Settings,
+    "Dzisiaj" to R.raw.design_home_24,
+    "Leki" to R.raw.design_pill_24,
+    "Historia" to R.raw.design_history_24,
+    "Ustawienia" to R.raw.design_settings_24,
 )
 
 @Composable
-fun AppBottomBar(selectedIndex: Int, modifier: Modifier = Modifier, designIcons: Boolean = false, onSelect: (Int) -> Unit) {
+fun AppBottomBar(selectedIndex: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val resources = listOf(R.raw.design_home_24, R.raw.design_pill_24, R.raw.design_history_24, R.raw.design_settings_24)
-    NavigationBar(modifier = modifier, containerColor = if (designIcons) colors.surfaceContainer else colors.surface) {
+    NavigationBar(modifier = modifier, containerColor = colors.surfaceContainer) {
         bottomItems.forEachIndexed { index, (label, icon) ->
             NavigationBarItem(
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
                 // ikona ozdobna: element ma podpis (label), a stan „wybrane” ustawia NavigationBarItem
-                icon = { if (designIcons) DesignIcon(resources[index], 24.dp, tint = if (selectedIndex == index) colors.onPrimaryContainer else colors.onSurfaceVariant) else Icon(icon, contentDescription = null) },
+                icon = { DesignIcon(icon, 24.dp, tint = if (selectedIndex == index) colors.onPrimaryContainer else colors.onSurfaceVariant) },
                 // Podpis rośnie z czcionką systemu najwyżej do 130%: przy 200% „Ustawienia” łamało się i wychodziło
                 // poza pasek. TalkBack i tak czyta pełną nazwę, a pozostały tekst aplikacji skaluje się bez limitu.
                 label = {
@@ -162,7 +148,7 @@ fun AppBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    icon: ImageVector? = null,
+    @RawRes icon: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -195,7 +181,7 @@ fun AppDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismissText: String? = "Anuluj",
-    icon: ImageVector? = null,
+    @RawRes icon: Int? = null,
     destructive: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme

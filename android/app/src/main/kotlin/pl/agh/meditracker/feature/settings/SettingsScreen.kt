@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,7 +31,7 @@ import pl.agh.meditracker.data.settings.*
 import pl.agh.meditracker.ui.components.*
 import pl.agh.meditracker.feature.addmedication.Caption
 
-fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1"
+fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.2"
 
 @Composable
 fun rememberNotificationAccess(refreshKey: Any? = null): NotificationAccess {
@@ -74,7 +71,7 @@ fun SettingsContent(
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Ustawienia", designIcons = true, largeTitle = true, actions = { NotificationsAction(designIcon = true, onClick = onNotifications) })
+        AppTopBar("Ustawienia", actions = { NotificationsAction(onNotifications) })
         banner()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Caption("Dostosuj aplikację do siebie")
@@ -90,7 +87,7 @@ fun SettingsContent(
                 SettingRow(R.raw.design_bell_24, "Powiadomienia", when { !access.allowed -> "Zablokowane w Androidzie"; preferences.remindersEnabled -> "Włączone"; else -> "Wyłączone" }, onNotifications)
                 SettingRow(R.raw.design_clock_24, "Przypomnij później", "Domyślnie ${preferences.snoozeMinutes} minut", { sheet = "snooze" })
                 SettingRow(R.raw.design_volume_24, "Dźwięk i wibracje", access.soundSummary, onSound)
-                SettingRowLayout({ Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) },
+                SettingRowLayout({ DesignIcon(R.raw.design_calendar_days_24, 24.dp, tint = MaterialTheme.colorScheme.primary) },
                     "Kalendarz", if (calendarEnabled) "Dawki w kalendarzu telefonu" else "Wyłączony", onCalendar)
             }
             Text("Wygląd", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
@@ -117,7 +114,7 @@ internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun AccountRow(title: String, subtitle: String, onClick: () -> Unit) =
-    SettingRowLayout({ Icon(Icons.Outlined.Person, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) }, title, subtitle, onClick)
+    SettingRowLayout({ DesignIcon(R.raw.design_user_24, 24.dp, tint = MaterialTheme.colorScheme.primary) }, title, subtitle, onClick)
 
 @Composable
 private fun SettingRow(@RawRes icon: Int, title: String, subtitle: String, onClick: () -> Unit) =

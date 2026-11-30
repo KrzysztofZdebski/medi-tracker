@@ -13,8 +13,8 @@ android {
         applicationId = "pl.agh.meditracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
 
         // adres serwera kont/kopii/katalogu; nadpisanie: -PserverUrl=http://10.0.2.2:8765 (bez końcowego ukośnika)
         val serverUrl = (project.findProperty("serverUrl") as String?)
@@ -53,7 +53,6 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.00")
     implementation(composeBom)
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.activity:activity-compose:1.10.1")

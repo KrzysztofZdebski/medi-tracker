@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.feature.onboarding.OnboardingLayout
 import pl.agh.meditracker.ui.components.AppTextButton
@@ -79,12 +77,12 @@ fun LoginContent(
     }
 
     when {
-        busy -> OnboardingLayout("Logowanie", Icons.Outlined.Lock, "Logowanie…", "Sprawdzamy dane Twojego konta.") {
+        busy -> OnboardingLayout("Logowanie", R.raw.design_lock_24, "Logowanie…", "Sprawdzamy dane Twojego konta.") {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainer)
             PrimaryButton("Logowanie…", {}, loading = true)
         }
         error == AuthError.Network -> OnboardingLayout(
-            "Brak połączenia", Icons.Outlined.WifiOff, "Nie można się zalogować",
+            "Brak połączenia", R.raw.design_wifi_44, "Nie można się zalogować",
             "Sprawdź połączenie z internetem i spróbuj ponownie.", onBack = onDismissError,
         ) {
             PrimaryButton("Spróbuj ponownie", { submit() })

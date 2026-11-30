@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,7 +63,7 @@ fun MedicationDetailsContent(
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Szczegóły leku", onBack = onBack, designIcons = true)
+        AppTopBar("Szczegóły leku", onBack = onBack)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -84,7 +82,6 @@ fun MedicationDetailsContent(
                     when { medication.stock == 0 -> StockLevel.Empty; medication.stock <= medication.refillThreshold -> StockLevel.Low; else -> StockLevel.Normal },
                     medication.stock.toFloat() / maxOf(initialStock(null, medication.packageSize.orEmpty()), medication.stock, 1),
                     medication.daysLeft?.let(::formatDaysLeft),
-                    designIcons = true,
                 )
                 Text("Według zapisanego harmonogramu.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
@@ -154,7 +151,7 @@ private fun RefillSheet(medication: Medication, onSave: (Int) -> Unit, onDismiss
         Text("${medication.name} ${medication.strength}", style = MaterialTheme.typography.titleMedium)
         Caption("Aktualnie: ${medication.unit.format(medication.stock)}")
         Caption("Ile ${medication.unit.many} dodajesz?")
-        NumberStepper(amount.toString(), { amount = (amount - 1).coerceAtLeast(1) }, { amount = (amount + 1).coerceAtMost(99999) }, designIcons = true)
+        NumberStepper(amount.toString(), { amount = (amount - 1).coerceAtLeast(1) }, { amount = (amount + 1).coerceAtMost(99999) })
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caption("Nowy stan")

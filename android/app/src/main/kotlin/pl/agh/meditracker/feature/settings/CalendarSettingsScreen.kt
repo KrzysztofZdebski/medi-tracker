@@ -12,8 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import pl.agh.meditracker.R
 import pl.agh.meditracker.calendar.CALENDAR_PERMISSIONS
 import pl.agh.meditracker.calendar.CalendarInfo
 import pl.agh.meditracker.calendar.hasCalendarPermission
@@ -108,7 +107,7 @@ fun CalendarSettingsContent(
     val active = enabled && granted
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Kalendarz", onBack = onBack, designIcons = true)
+        AppTopBar("Kalendarz", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Caption("Każda godzina dawki pojawi się w kalendarzu telefonu jako wydarzenie cykliczne. Kalendarz nie wysyła przypomnień — robi to mediTracker.")
             SettingsCard {
@@ -147,7 +146,7 @@ private fun CalendarOption(name: String, detail: String, selected: Boolean, onCl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(24.dp), tint = colors.primary)
+        DesignIcon(R.raw.design_calendar_days_24, 24.dp, tint = colors.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

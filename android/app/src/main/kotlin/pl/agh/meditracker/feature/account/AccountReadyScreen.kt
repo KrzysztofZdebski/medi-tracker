@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,8 +15,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import pl.agh.meditracker.R
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.feature.onboarding.OnboardingLayout
+import pl.agh.meditracker.ui.components.DesignIcon
 import pl.agh.meditracker.ui.components.PrimaryButton
 
 @Composable
@@ -35,7 +33,7 @@ fun AccountReadyScreen(viewModel: AuthViewModel, onNext: () -> Unit) {
 fun AccountReadyContent(email: String, onNext: () -> Unit) {
     OnboardingLayout(
         title = "Konto gotowe",
-        icon = Icons.Outlined.Check,
+        icon = R.raw.design_check_20,
         headline = "Witaj w mediTracker",
         body = "Twój adres e-mail został potwierdzony. Został jeszcze jeden krok: zapisz kod odzyskiwania.",
     ) {
@@ -44,7 +42,7 @@ fun AccountReadyContent(email: String, onNext: () -> Unit) {
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                DesignIcon(R.raw.design_user_24, 24.dp, tint = MaterialTheme.colorScheme.primary)
                 Text(email, style = MaterialTheme.typography.bodyLarge)
             }
         }

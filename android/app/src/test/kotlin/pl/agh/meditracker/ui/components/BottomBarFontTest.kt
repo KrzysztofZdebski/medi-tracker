@@ -30,7 +30,7 @@ class BottomBarFontTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                MediTrackerTheme { AppBottomBar(3, designIcons = true) {} }
+                MediTrackerTheme { AppBottomBar(3) {} }
             }
         }
         for (label in listOf("Dzisiaj", "Leki", "Historia", "Ustawienia")) {

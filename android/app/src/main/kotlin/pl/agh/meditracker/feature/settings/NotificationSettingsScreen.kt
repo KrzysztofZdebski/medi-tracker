@@ -73,7 +73,7 @@ fun NotificationSettingsContent(enabled: Boolean, access: NotificationAccess, on
     val active = enabled && access.allowed
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Powiadomienia", onBack = onBack, designIcons = true)
+        AppTopBar("Powiadomienia", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DesignBadge(R.raw.design_bell_44)
             Spacer(Modifier.height(24.dp))

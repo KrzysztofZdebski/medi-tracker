@@ -11,12 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,12 +41,14 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.agh.meditracker.R
 import pl.agh.meditracker.core.appViewModel
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
 import pl.agh.meditracker.ui.components.AppBottomSheet
 import pl.agh.meditracker.ui.components.AppSnackbarHost
 import pl.agh.meditracker.ui.components.AppTopBar
+import pl.agh.meditracker.ui.components.DesignIcon
 import pl.agh.meditracker.ui.components.DestructiveButton
 import pl.agh.meditracker.ui.components.EmptyState
 import pl.agh.meditracker.ui.components.MedicationCard
@@ -132,8 +129,8 @@ fun MedicationsContent(
         topBar = {
             if (selecting) {
                 AppTopBar("Zaznaczono: ${state.selected.size}", onClose = onClearSelection, actions = {
-                    IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, contentDescription = "Zaznacz wszystkie") }
-                    IconButton(onClick = { confirming = true }) { Icon(Icons.Outlined.Delete, contentDescription = "Usuń zaznaczone") }
+                    IconButton(onClick = onSelectAll) { DesignIcon(R.raw.design_list_checks_24, 24.dp, "Zaznacz wszystkie") }
+                    IconButton(onClick = { confirming = true }) { DesignIcon(R.raw.design_trash_2_24, 24.dp, "Usuń zaznaczone") }
                 })
             } else {
                 AppTopBar("Moje leki", actions = { NotificationsAction(onClick = onNotifications) })
@@ -147,7 +144,7 @@ fun MedicationsContent(
             when {
                 state.loading -> Unit
                 state.items.isEmpty() -> EmptyState(
-                    icon = Icons.Outlined.Inventory2,
+                    icon = R.raw.design_box_20,
                     title = "Twoja apteczka\nw jednym miejscu",
                     message = "Zeskanuj opakowanie lub wpisz dane leku. Potem ustaw dawkowanie i zapas.",
                     actionText = "+ Dodaj lek",
@@ -261,7 +258,7 @@ private fun SwipeToDelete(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = colors.onError)
+                    DesignIcon(R.raw.design_trash_2_24, 24.dp, tint = colors.onError)
                     Text("Usuń", style = MaterialTheme.typography.labelLarge, color = colors.onError)
                 }
             }

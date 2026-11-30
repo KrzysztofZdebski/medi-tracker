@@ -1,8 +1,5 @@
 package pl.agh.meditracker.feature.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import pl.agh.meditracker.R
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.feature.account.AuthLayout
@@ -65,7 +63,7 @@ fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, onBack: () -> Unit,
     val busy = viewModel.busy
     val tooShort = new.length < MIN_PASSWORD
     val mismatch = new != repeat
-    AuthLayout("Zmień hasło", "Ustaw nowe hasło", "Podaj obecne hasło, aby potwierdzić tę zmianę.", onBack, Icons.Outlined.Lock) {
+    AuthLayout("Zmień hasło", "Ustaw nowe hasło", "Podaj obecne hasło, aby potwierdzić tę zmianę.", onBack, R.raw.design_lock_24) {
         MotionPresence(viewModel.error) { error ->
             when (error) {
                 ApiError.InvalidCredentials -> AppAlert("Obecne hasło jest nieprawidłowe", "Sprawdź je i spróbuj ponownie.", AlertTone.Error)
@@ -109,7 +107,7 @@ fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, onBack: () -> Unit,
 /** T08. */
 @Composable
 fun PasswordChangedContent(onBack: () -> Unit) {
-    OnboardingLayout("Hasło zmienione", Icons.Outlined.Check, "Zmiana zapisana", "Hasło do Twojego konta zostało zmienione. Możesz dalej korzystać z aplikacji.") {
+    OnboardingLayout("Hasło zmienione", R.raw.design_check_20, "Zmiana zapisana", "Hasło do Twojego konta zostało zmienione. Możesz dalej korzystać z aplikacji.") {
         PrimaryButton("Wróć do mojego konta", onBack)
     }
 }

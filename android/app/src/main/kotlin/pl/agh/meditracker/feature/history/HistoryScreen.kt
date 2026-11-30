@@ -5,10 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,7 +37,7 @@ fun HistoryContent(state: HistoryUiState, onOpenToday: () -> Unit, onFilter: (Hi
     var filters by rememberSaveable { mutableStateOf(false) }
     val motion = AppMotion.current
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        AppTopBar("Historia", designIcons = true, largeTitle = true, actions = { NotificationsAction(designIcon = true, onClick = onNotifications) })
+        AppTopBar("Historia", actions = { NotificationsAction(onNotifications) })
         // pusty dziennik ↔ lista: przenikanie; po zmianie filtrów dni znikają i przesuwają się płynnie (animateItem)
         AnimatedContent(state.hasHistory, transitionSpec = { motion.crossfade() }, label = "historia") { hasHistory ->
             if (!hasHistory) {
@@ -96,8 +92,7 @@ fun HistoryCard(entries: List<HistoryEntry>) {
                 Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(Modifier.size(40.dp), shape = CircleShape, color = style.container) {
                         Box(contentAlignment = Alignment.Center) {
-                            if (entry.status == DoseStatus.Taken) DesignIcon(R.raw.design_check_20, 20.dp)
-                            else Icon(style.icon, null, Modifier.size(20.dp), tint = style.content)
+                            DesignIcon(style.icon, 20.dp, tint = style.content)
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -127,9 +122,9 @@ private fun HistoryFilterSheet(state: HistoryUiState, onApply: (HistoryFilter) -
     val statuses = listOf(null to "Wszystkie statusy", DoseStatus.Taken to "Przyjęto", DoseStatus.Skipped to "Pominięto")
     val ranges = listOf(null to "Cała historia", 7 to "Ostatnie 7 dni", 30 to "Ostatnie 30 dni", 90 to "Ostatnie 90 dni")
     AppBottomSheet(onDismiss, title = "Filtruj historię") {
-        AppTextField(medications.find { it.first == medication }?.second.orEmpty(), {}, "Lek", onClick = { picker = "medication" }, trailingIcon = Icons.Outlined.ArrowDropDown, tall = true)
-        AppTextField(statuses.first { it.first == status }.second, {}, "Status", onClick = { picker = "status" }, trailingIcon = Icons.Outlined.ArrowDropDown, tall = true)
-        AppTextField(ranges.first { it.first == days }.second, {}, "Zakres dat", onClick = { picker = "days" }, trailingIcon = Icons.Outlined.ArrowDropDown, tall = true)
+        AppTextField(medications.find { it.first == medication }?.second.orEmpty(), {}, "Lek", onClick = { picker = "medication" }, trailingIcon = R.raw.design_chevron_down_24, tall = true)
+        AppTextField(statuses.first { it.first == status }.second, {}, "Status", onClick = { picker = "status" }, trailingIcon = R.raw.design_chevron_down_24, tall = true)
+        AppTextField(ranges.first { it.first == days }.second, {}, "Zakres dat", onClick = { picker = "days" }, trailingIcon = R.raw.design_chevron_down_24, tall = true)
         PrimaryButton("Pokaż wyniki", { onApply(HistoryFilter(medication, status, days)) })
         SecondaryButton("Wyczyść filtry", { onApply(HistoryFilter()) })
     }

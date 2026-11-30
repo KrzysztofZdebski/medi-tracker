@@ -128,7 +128,7 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
     Box {
         Scaffold(
             bottomBar = {
-                if (route in tabs) AppBottomBar(tabs.indexOf(route), designIcons = route == "history" || route == "settings") { nav.openTab(tabs[it]) }
+                if (route in tabs) AppBottomBar(tabs.indexOf(route)) { nav.openTab(tabs[it]) }
             },
         ) { padding ->
             // zakładki: przenikanie; ekrany wchodzące głębiej: oś X, powrót w drugą stronę
