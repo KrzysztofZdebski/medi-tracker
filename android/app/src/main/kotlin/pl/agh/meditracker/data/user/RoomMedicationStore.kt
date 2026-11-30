@@ -7,6 +7,7 @@ import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.HistoryEntry
 import pl.agh.meditracker.model.Medication
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.Schedule
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -90,7 +91,7 @@ internal fun ScheduleColumns.toSchedule() = Schedule(
 )
 
 internal fun Medication.toColumns() =
-    MedicationColumns(id, name, strength, form, unit.name, manufacturer, ean, packageSize, stock, refillThreshold)
+    MedicationColumns(id, name, strength, form, unit.name, manufacturer, ean, packageSize, stock, refillThreshold, kind.name)
 
 internal fun MedicationColumns.toMedication(schedule: Schedule) = Medication(
     id = id,
@@ -104,4 +105,5 @@ internal fun MedicationColumns.toMedication(schedule: Schedule) = Medication(
     schedule = schedule,
     stock = stock,
     refillThreshold = refillThreshold,
+    kind = MedicationKind.valueOf(kind),
 )

@@ -7,12 +7,17 @@ import java.time.LocalDateTime
 
 enum class DoseStatus { Pending, Taken, Skipped, Snoozed }
 
+enum class MedicationKind { Drug, Supplement }
+
 enum class DoseUnit(val one: String, val few: String, val many: String) {
     Tablet("tabletka", "tabletki", "tabletek"),
     Capsule("kapsułka", "kapsułki", "kapsułek"),
     Sachet("saszetka", "saszetki", "saszetek"),
     Drop("kropla", "krople", "kropli"),
-    Ml("ml", "ml", "ml");
+    Ml("ml", "ml", "ml"),
+    // na końcu: kolejność (ordinal) jest używana przez listę wyboru
+    Gummy("żelka", "żelki", "żelek"),
+    Scoop("miarka", "miarki", "miarek");
 
     fun format(count: Int): String = "$count ${forCount(count)}"
 
@@ -52,6 +57,7 @@ data class Medication(
     val schedule: Schedule,
     val stock: Int,
     val refillThreshold: Int,
+    val kind: MedicationKind = MedicationKind.Drug,
 ) {
     val dosesPerDay get() = schedule.doseQty * schedule.times.size * schedule.days.size / 7.0
 
@@ -93,4 +99,7 @@ data class CatalogProduct(
     val packageSize: String?,
     val packageCount: Int?,
     val ean: String,
+    val kind: MedicationKind = MedicationKind.Drug,
+    // true: wynik z zapytania na żywo do Open Food Facts, nie z lokalnego katalogu
+    val fromOnline: Boolean = false,
 )
