@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.agh.meditracker.model.DoseUnit
+import pl.agh.meditracker.model.MedicationKind
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -26,9 +27,25 @@ class ValidationTest {
     }
 
     @Test
-    fun eanMustHave8Or13Digits() {
-        assertEquals("Wpisz poprawny 13-cyfrowy kod EAN.", validateDetails("A", "1", "5901234").ean)
-        assertTrue(validateDetails("A", "1", "59012341234570").any)
+    fun eanMustHave8Or13Or14Digits() {
+        assertEquals("Wpisz poprawny kod EAN (8, 13 lub 14 cyfr).", validateDetails("A", "1", "5901234").ean)
+        assertNull(validateDetails("A", "1", "59012341").ean)
+        assertNull(validateDetails("A", "1", "5901234123457").ean)
+        // GTIN-14 z cyfrą wskaźnika, jaki może zwrócić eanOf
+        assertNull(validateDetails("A", "1", "59012341234570").ean)
+        assertTrue(validateDetails("A", "1", "590123412345701").any)
+        assertTrue(validateDetails("A", "1", "590123412345").any)
+    }
+
+    @Test
+    fun strengthIsOptionalOnlyForSupplements() {
+        assertEquals("Wpisz moc leku.", validateDetails("Apap", "", "").strength)
+        assertEquals("Wpisz moc leku.", validateDetails("Apap", " ", "", MedicationKind.Drug).strength)
+        assertFalse(validateDetails("Witamina C", "", "", MedicationKind.Supplement).any)
+        val errors = validateDetails(" ", "", "123", MedicationKind.Supplement)
+        assertEquals("Wpisz nazwę suplementu.", errors.name)
+        assertNull(errors.strength)
+        assertTrue(errors.ean != null)
     }
 
     @Test
@@ -54,6 +71,10 @@ class ValidationTest {
         assertEquals(DoseUnit.Sachet, unitForForm("Saszetki"))
         assertEquals(DoseUnit.Drop, unitForForm("krople doustne"))
         assertEquals(DoseUnit.Ml, unitForForm("syrop"))
+        assertEquals(DoseUnit.Gummy, unitForForm("Żelki"))
+        assertEquals(DoseUnit.Scoop, unitForForm("Proszek"))
+        assertEquals(DoseUnit.Capsule, unitForForm("Kapsułki"))
+        assertEquals(DoseUnit.Ml, unitForForm("Płyn"))
         assertEquals(DoseUnit.Tablet, unitForForm(null))
     }
 
@@ -62,5 +83,24 @@ class ValidationTest {
         assertEquals(60, initialStock(60, "30 tabletek"))
         assertEquals(28, initialStock(null, "28 tabletek"))
         assertEquals(30, initialStock(null, ""))
+    }
+
+    @Test
+    fun supplementStockIsNotGuessedFromWeight() {
+        assertEquals(30, initialStock(null, "120 g", MedicationKind.Supplement))
+        assertEquals(90, initialStock(90, "90 tabs, 43g", MedicationKind.Supplement))
+        assertEquals(120, initialStock(null, "120 g"))
+    }
+
+    @Test
+    fun newUnitsHaveSensibleForms() {
+        assertEquals("2 żelki", DoseUnit.Gummy.format(2))
+        assertEquals("5 żelek", DoseUnit.Gummy.format(5))
+        assertEquals("1 miarka", DoseUnit.Scoop.format(1))
+        assertEquals("3 miarki", DoseUnit.Scoop.format(3))
+        assertEquals("Żelki · żelka", DoseUnit.Gummy.pickerLabel)
+        assertEquals("Miarki · miarka", DoseUnit.Scoop.pickerLabel)
+        // kolejność jest zapisana w liście wyboru: nowe jednostki tylko na końcu
+        assertEquals(listOf(DoseUnit.Tablet, DoseUnit.Capsule, DoseUnit.Sachet, DoseUnit.Drop, DoseUnit.Ml), DoseUnit.entries.take(5))
     }
 }

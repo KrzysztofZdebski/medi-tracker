@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.ui.theme.AppMotion
-import pl.agh.meditracker.ui.theme.Warning
+import pl.agh.meditracker.ui.theme.LocalStatusColors
 
 @Composable
 fun DoseCard(
@@ -169,13 +169,14 @@ fun MedicationCard(
     selected: Boolean? = null,
     // długie przytrzymanie (wejście w tryb zaznaczania); null = brak
     onLongClick: (() -> Unit)? = null,
+    @RawRes icon: Int = R.raw.design_pill_24,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     val borderColor = when {
         selected == true -> colors.primary
         stockLevel == StockLevel.Normal -> colors.outlineVariant
-        stockLevel == StockLevel.Low -> Warning
+        stockLevel == StockLevel.Low -> LocalStatusColors.current.warning
         else -> colors.error
     }
     // poziom zapasu (kolor ramki) czyta ikona w StockIndicator, więc tu tylko rola, stan zaznaczenia i etykiety akcji
@@ -197,7 +198,7 @@ fun MedicationCard(
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(R.raw.design_pill_24)
+                IconBadge(icon)
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)

@@ -6,6 +6,7 @@ import org.json.JSONObject
 import pl.agh.meditracker.data.settings.AppTheme
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.model.DoseUnit
+import pl.agh.meditracker.model.MedicationKind
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -73,13 +74,13 @@ object SnapshotCodec {
             c.endDate?.let(LocalDate::parse)
             c.times.split(",").filter { it.isNotEmpty() }.forEach(LocalTime::parse)
         }
-        s.medications.forEach { DoseUnit.valueOf(it.medication.unit); it.archivedAt?.let(LocalDateTime::parse) }
+        s.medications.forEach { DoseUnit.valueOf(it.medication.unit); MedicationKind.valueOf(it.medication.kind); it.archivedAt?.let(LocalDateTime::parse) }
         s.schedules.forEach { it.validFrom?.let(LocalDateTime::parse); schedule(it.schedule) }
         s.doseLogs.forEach {
             LocalDate.parse(it.date); LocalTime.parse(it.time); DoseStatus.valueOf(it.status); it.snoozedUntil?.let(LocalTime::parse)
         }
         s.history.forEach {
-            DoseUnit.valueOf(it.medication.unit); schedule(it.schedule)
+            DoseUnit.valueOf(it.medication.unit); MedicationKind.valueOf(it.medication.kind); schedule(it.schedule)
             LocalDate.parse(it.date); LocalTime.parse(it.time); DoseStatus.valueOf(it.status); LocalDateTime.parse(it.recordedAt)
         }
     }
@@ -93,12 +94,14 @@ object SnapshotCodec {
     private fun putMedication(o: JSONObject, m: MedicationColumns, p: String) = o
         .put("${p}id", m.id).put("${p}name", m.name).put("${p}strength", m.strength).put("${p}form", m.form).put("${p}unit", m.unit)
         .putN("${p}manufacturer", m.manufacturer).putN("${p}ean", m.ean).putN("${p}package_size", m.packageSize)
-        .put("${p}stock", m.stock).put("${p}refill_threshold", m.refillThreshold)
+        .put("${p}stock", m.stock).put("${p}refill_threshold", m.refillThreshold).put("${p}kind", m.kind)
 
     private fun readMedication(o: JSONObject, p: String) = MedicationColumns(
         id = o.str("${p}id"), name = o.str("${p}name"), strength = o.str("${p}strength"), form = o.str("${p}form"), unit = o.str("${p}unit"),
         manufacturer = o.strOrNull("${p}manufacturer"), ean = o.strOrNull("${p}ean"), packageSize = o.strOrNull("${p}package_size"),
         stock = o.getInt("${p}stock"), refillThreshold = o.getInt("${p}refill_threshold"),
+        // kopie sprzed suplementów nie mają rodzaju: to leki
+        kind = o.strOrNull("${p}kind") ?: MedicationKind.Drug.name,
     )
 
     private fun putSchedule(o: JSONObject, c: ScheduleColumns, p: String) = o

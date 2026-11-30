@@ -91,7 +91,7 @@ class DesignScreensTest {
         val model = AddMedicationViewModel(MedicationRepository(), CatalogRepository(File("build/test-catalog")))
         compose.setContent { MediTrackerTheme { Surface { ScannerFlow(AddMedicationUiState(step = Step.Ean), model) } } }
         compose.onNode(hasSetTextAction()).performTextInput("123")
-        compose.onNodeWithText("Szukaj leku").performClick()
+        compose.onNodeWithText("Szukaj produktu").performClick()
         compose.onNodeWithText("Wpisz kod zawierający od 8 do 14 cyfr.").assertIsDisplayed()
         compose.onNodeWithText("123").assertIsDisplayed()
         screenshot("scanner-ean-validation")
@@ -102,6 +102,8 @@ class DesignScreensTest {
         var step by mutableStateOf(Step.NotFound)
         compose.setContent { MediTrackerTheme { Surface { ScannerFlow(AddMedicationUiState(step = step, ean = "5901234123457"), model) } } }
         compose.onNodeWithText("5901234123457").assertIsDisplayed()
+        // tytuł paska i nagłówek ekranu
+        compose.onAllNodesWithText("Nie znaleziono produktu").assertCountEquals(2)
         screenshot("scanner-not-found")
         compose.runOnIdle { step = Step.LookupError }
         compose.onNodeWithText("5901234123457").assertIsDisplayed()

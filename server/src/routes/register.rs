@@ -71,9 +71,14 @@ async fn register(
     if let Some(row) = &existing {
         let verified: Option<i64> = row.get("email_verified_at");
         if verified.is_some() {
-            let notice = "Ktoś próbował utworzyć konto mediTracker z tym adresem e-mail. \
-                          Jeśli to byłeś Ty, możesz się zalogować na istniejące konto. \
-                          W przeciwnym razie zignoruj tę wiadomość.";
+            let notice = "Cześć!\n\n\
+                          Ktoś próbował założyć konto mediTracker z tym adresem e-mail, \
+                          ale konto z tym adresem już istnieje.\n\n\
+                          Jeśli to Ty, po prostu zaloguj się w aplikacji. Jeśli nie pamiętasz \
+                          hasła, możesz je zresetować na ekranie logowania.\n\n\
+                          Jeśli to nie Ty, zignoruj tę wiadomość. Twoje konto pozostaje bez zmian.\n\n\
+                          Pozdrawiamy,\n\
+                          mediTracker";
             send_mail_detached(&state, &email, "mediTracker: próba rejestracji", notice.into());
             return Ok(accepted());
         }

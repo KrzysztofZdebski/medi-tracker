@@ -83,6 +83,25 @@ class MotionTest {
         assertSame(AppMotion.Full, motion)
     }
 
+    @Test fun appSettingTurnsOnReducedMotionEvenWhenSystemAllowsAnimations() {
+        assertFalse(isAnimationDisabled(context))
+        val seen = mutableListOf<Boolean>()
+        compose.setContent {
+            MediTrackerTheme(appReducedMotion = true) { seen += LocalReducedMotion.current }
+            MediTrackerTheme(appReducedMotion = false) { seen += LocalReducedMotion.current }
+            MediTrackerTheme(reducedMotion = true, appReducedMotion = false) { seen += LocalReducedMotion.current }
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(true, false, true), seen)
+    }
+
+    @Test fun appSettingMakesMotionHelpersStatic() {
+        var motion: AppMotion? = null
+        compose.setContent { MediTrackerTheme(appReducedMotion = true) { motion = AppMotion.current } }
+        compose.waitForIdle()
+        assertSame(AppMotion.Reduced, motion)
+    }
+
     @Test fun reducedMotionHidesAlertWithoutExitAnimation() {
         assertFalse(alertStillShownShortlyAfterHiding(reducedMotion = true))
     }

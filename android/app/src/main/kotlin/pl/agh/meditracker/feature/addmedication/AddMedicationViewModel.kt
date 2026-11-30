@@ -15,6 +15,7 @@ import pl.agh.meditracker.feature.scanner.eanOf
 import pl.agh.meditracker.model.CatalogProduct
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.Schedule
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -31,6 +32,7 @@ data class AddMedicationUiState(
     val lookingUp: Boolean = false,
     val found: CatalogProduct? = null,
     val notFound: Boolean = false,
+    val kind: MedicationKind = MedicationKind.Drug,
     val name: String = "",
     val strength: String = "",
     val unit: DoseUnit = DoseUnit.Tablet,
@@ -69,6 +71,7 @@ data class AddMedicationUiState(
         schedule = Schedule(doseQty, days, times, startDate, endDate),
         stock = stock,
         refillThreshold = threshold.toIntOrNull() ?: 0,
+        kind = kind,
     )
 }
 
@@ -81,7 +84,7 @@ class AddMedicationViewModel(
     private val original = medications.medications.value.find { it.id == medicationId }
     private val _state = MutableStateFlow(original?.let { med ->
         AddMedicationUiState(
-            editingId = med.id, step = if (editSchedule) Step.Dosage else Step.Details,
+            editingId = med.id, step = if (editSchedule) Step.Dosage else Step.Details, kind = med.kind,
             name = med.name, strength = med.strength, unit = med.unit, form = med.form,
             manufacturer = med.manufacturer.orEmpty(), ean = med.ean.orEmpty(), packageSize = med.packageSize.orEmpty(),
             doseQty = med.schedule.doseQty, days = med.schedule.days, daily = med.schedule.isDaily,
@@ -139,6 +142,7 @@ class AddMedicationViewModel(
                     it.copy(
                         found = product,
                         notFound = false,
+                        kind = product.kind,
                         name = product.name,
                         strength = product.strength.orEmpty(),
                         unit = unit,
@@ -157,7 +161,7 @@ class AddMedicationViewModel(
 
     fun acceptFound() {
         val s = _state.value
-        val errors = validateDetails(s.name, s.strength, s.ean)
+        val errors = validateDetails(s.name, s.strength, s.ean, s.kind)
         if (errors.any) {
             _state.update { it.copy(detailsErrors = errors) }
             go(Step.Details)
@@ -183,16 +187,20 @@ class AddMedicationViewModel(
                 manufacturer = manufacturer,
                 ean = digits,
                 packageSize = packageSize,
-                detailsErrors = it.detailsErrors?.let { validateDetails(name, strength, digits) },
+                detailsErrors = it.detailsErrors?.let { _ -> validateDetails(name, strength, digits, it.kind) },
             )
         }
+    }
+
+    fun selectKind(kind: MedicationKind) = _state.update {
+        it.copy(kind = kind, detailsErrors = it.detailsErrors?.let { _ -> validateDetails(it.name, it.strength, it.ean, kind) })
     }
 
     fun selectUnit(unit: DoseUnit) = _state.update { it.copy(unit = unit, form = unit.label.lowercase()) }
 
     fun submitDetails() {
         val s = _state.value
-        val errors = validateDetails(s.name, s.strength, s.ean)
+        val errors = validateDetails(s.name, s.strength, s.ean, s.kind)
         _state.update { it.copy(detailsErrors = errors) }
         if (!errors.any) {
             if (original != null) saveEdit(scheduleOnly = false) else toDosage()
@@ -200,7 +208,7 @@ class AddMedicationViewModel(
     }
 
     private fun toDosage() {
-        _state.update { it.copy(stock = initialStock(it.found?.packageCount, it.packageSize)) }
+        _state.update { it.copy(stock = initialStock(it.found?.packageCount, it.packageSize, it.kind)) }
         go(Step.Dosage)
     }
 
@@ -263,7 +271,7 @@ class AddMedicationViewModel(
         val edited = _state.value.toMedication()
         medications.update(if (scheduleOnly) current.copy(schedule = edited.schedule) else current.copy(
             name = edited.name, strength = edited.strength, form = edited.form, unit = edited.unit,
-            manufacturer = edited.manufacturer, ean = edited.ean, packageSize = edited.packageSize,
+            manufacturer = edited.manufacturer, ean = edited.ean, packageSize = edited.packageSize, kind = edited.kind,
         ))
         _state.update { it.copy(exit = Exit.Saved) }
     }

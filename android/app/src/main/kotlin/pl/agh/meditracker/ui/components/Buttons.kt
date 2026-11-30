@@ -2,7 +2,14 @@ package pl.agh.meditracker.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -99,5 +106,26 @@ fun DestructiveButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
         ),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+// jedna opcja z grupy (owiń grupę w selectableGroup): np. zwłoka przypomnienia, rodzaj produktu
+@Composable
+fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, spoken: String = text) {
+    val colors = MaterialTheme.colorScheme
+    // wybór jednej opcji: rola przycisku opcji i stan zaznaczenia, a nie tylko kolor wypełnienia
+    val isSelected = selected
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp).semantics {
+            role = Role.RadioButton
+            this.selected = isSelected
+            contentDescription = spoken
+        },
+        shape = CircleShape,
+        color = if (selected) colors.primary else colors.surfaceContainer,
+        contentColor = if (selected) colors.onPrimary else colors.primary,
+    ) {
+        Box(contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelLarge) }
     }
 }

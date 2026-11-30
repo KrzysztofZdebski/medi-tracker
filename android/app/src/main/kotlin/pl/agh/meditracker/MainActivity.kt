@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         val settings = (application as MediTrackerApp).container.settings
         setContent {
             val preferences by settings.state.collectAsStateWithLifecycle()
-            MediTrackerTheme(preferences.theme) {
+            MediTrackerTheme(preferences.theme, highContrast = preferences.highContrast, fontScale = preferences.fontScale, appReducedMotion = preferences.reduceMotion) {
                 val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 SideEffect {
                     enableEdgeToEdge(

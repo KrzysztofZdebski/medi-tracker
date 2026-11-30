@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
+import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.Schedule
 import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
@@ -60,6 +61,23 @@ class MedicationsScreenTest {
         val actions = compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.CustomActions]
         compose.runOnUiThread { actions.single { it.label == "Usuń" }.action() }
         compose.waitForIdle()
+    }
+
+    @Test fun supplementIsMarkedWithTextOnTheList() {
+        repository.add(
+            Medication(
+                name = "Witamina C", strength = "", form = "Żelki", unit = DoseUnit.Gummy, kind = MedicationKind.Supplement,
+                schedule = Schedule(1, DayOfWeek.entries.toSet(), listOf(LocalTime.of(8, 0)), LocalDate.now()),
+                stock = 30, refillThreshold = 5,
+            ),
+        )
+        showList()
+        // rodzaj podany tekstem w podtytule, bez zawieszonego separatora przy pustej mocy
+        compose.onNodeWithText("Suplement · żelki").assertIsDisplayed()
+        compose.onAllNodesWithText("500 mg · tabletki").assertCountEquals(3)
+        assertEquals("Suplement · żelki", repository.medications.value.last().toItem().subtitle)
+        assertTrue(repository.medications.value.last().toItem().supplement)
+        assertEquals("500 mg · tabletki", repository.medications.value.first().toItem().subtitle)
     }
 
     @Test fun accessibilityDeleteShowsSnackbarAndUndoRestoresSameMedication() {

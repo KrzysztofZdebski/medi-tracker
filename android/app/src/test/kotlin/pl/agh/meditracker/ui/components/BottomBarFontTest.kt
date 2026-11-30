@@ -33,6 +33,16 @@ class BottomBarFontTest {
                 MediTrackerTheme { AppBottomBar(3) {} }
             }
         }
+        assertSingleLineLabels()
+    }
+
+    // skala z ustawień aplikacji (zamiast systemowej) też jest ograniczona do 130% w podpisach paska
+    @Test fun labelsStayOnOneLineAtDoubleAppFontScale() {
+        compose.setContent { MediTrackerTheme(fontScale = 2f) { AppBottomBar(3) {} } }
+        assertSingleLineLabels()
+    }
+
+    private fun assertSingleLineLabels() {
         for (label in listOf("Dzisiaj", "Leki", "Historia", "Ustawienia")) {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
