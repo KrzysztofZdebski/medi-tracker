@@ -57,7 +57,7 @@ fun AboutScreen(onBack: () -> Unit) {
 fun AboutContent(version: String, syncing: Boolean, message: String?, onBack: () -> Unit, onSource: () -> Unit, onSync: () -> Unit, catalogDate: String? = null) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("O aplikacji", onBack = onBack, designIcons = true)
+        AppTopBar("O aplikacji", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DesignBadge(R.raw.design_pill_44)
             Spacer(Modifier.height(24.dp))
@@ -71,6 +71,7 @@ fun AboutContent(version: String, syncing: Boolean, message: String?, onBack: ()
                 }
             }
             Caption("Źródło danych: Rejestr Produktów Leczniczych (Centrum e-Zdrowia), CC BY 4.0.")
+            Caption("Ikony: Lucide (ISC)")
             Caption(catalogDate?.let { "Stan danych: $it" } ?: "Katalog nie został jeszcze pobrany.")
             SecondaryButton("Otwórz źródło danych", onSource)
             PrimaryButton(if (syncing) "Aktualizowanie katalogu…" else "Aktualizuj katalog leków", onSync, enabled = !syncing, loading = syncing)
