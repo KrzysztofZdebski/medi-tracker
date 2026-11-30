@@ -19,8 +19,11 @@ services:
     build:
       context: ..
       dockerfile: server/catalog-job/Dockerfile
+    environment:
+      BUILD_ON_START: ${BUILD_ON_START:-}
     volumes:
       - meditracker-catalog:/catalog
+      - meditracker-catalog-cache:/cache
     restart: unless-stopped
 
 volumes:
@@ -28,3 +31,5 @@ volumes:
     name: meditracker-data
   meditracker-catalog:
     name: meditracker-catalog
+  meditracker-catalog-cache:
+    name: meditracker-catalog-cache

@@ -331,7 +331,7 @@ erDiagram
    - offline: wpis dostaje status PENDING, a WorkManager odpyta API, gdy pojawi się sieć. Użytkownik od razu dostaje formularz ręczny. Gdy odpowiedź przyjdzie, aplikacja zaproponuje połączenie wpisu z lekiem z RPL.
 6. **Formularz ręczny.** Tworzy `medication` z `origin = MANUAL` i wpis w `user_barcode`.
 
-Kroki 2–3 obsłużą praktycznie każdy skan leku dostępnego w Polsce, w pełni offline. Do sieci trafiają tylko kody spoza snapshotu: opakowania nowsze niż katalog oraz produkty spoza RPL. RPL nie obejmuje suplementów diety ani wyrobów medycznych, a użytkownicy będą je skanować; po pierwszym razie trafią do `user_barcode`.
+Kroki 2–3 obsłużą praktycznie każdy skan leku dostępnego w Polsce, w pełni offline. Do sieci trafiają tylko kody spoza snapshotu: opakowania nowsze niż katalog oraz produkty spoza RPL. RPL nie obejmuje suplementów diety ani wyrobów medycznych, a użytkownicy będą je skanować. Suplementy z Open Food Facts są doklejone do tego samego pliku katalogu (`kod.zrodlo = 'off'`, ujemne ID, patrz [catalog.md](catalog.md)), więc Q1 zwraca je offline; wyroby medyczne i suplementy spoza OFF po pierwszym razie trafiają do `user_barcode`.
 
 ### 4.3 Zasady cache (`barcode_lookup_cache`)
 
