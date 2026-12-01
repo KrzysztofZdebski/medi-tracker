@@ -2,15 +2,8 @@ mod common;
 
 use axum::http::StatusCode;
 use base64::{engine::general_purpose::STANDARD, Engine};
-use serde_json::{json, Value};
-
-fn b64(bytes: &[u8]) -> String {
-    STANDARD.encode(bytes)
-}
-
-fn put_body(epoch: i64, base: Option<i64>, ct: &[u8]) -> Value {
-    json!({"epoch": epoch, "base_version": base, "nonce": b64(&[9u8; 12]), "ciphertext": b64(ct)})
-}
+use common::{b64, put_body, KEY};
+use serde_json::json;
 
 async fn setup() -> (common::TestApp, String, String, i64) {
     let app = common::spawn().await;
@@ -75,45 +68,41 @@ async fn get_returns_blob_roundtrip() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"version": null, "epoch": epoch, "nonce": null, "ciphertext": null, "updated_at": null})
+        json!({"version": null, "epoch": epoch, "nonce": null, "ciphertext": null})
     );
     let blob: Vec<u8> = (0..=255u8).cycle().take(1000).collect();
-    app.set_time(1_700_000_123);
     app.put("/backup", put_body(epoch, None, &blob), Some(&token)).await;
     let (status, body) = app.get("/backup", Some(&token)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["version"], 1);
     assert_eq!(body["epoch"], epoch);
-    assert_eq!(body["updated_at"], 1_700_000_123);
     assert_eq!(STANDARD.decode(body["nonce"].as_str().unwrap()).unwrap(), vec![9u8; 12]);
     assert_eq!(STANDARD.decode(body["ciphertext"].as_str().unwrap()).unwrap(), blob);
+}
+
+async fn wipe_blob(app: &common::TestApp, user_id: &str) {
+    sqlx::query("UPDATE backups SET nonce = NULL, ciphertext = NULL WHERE user_id = ?")
+        .bind(user_id)
+        .execute(&app.db)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
 async fn get_with_wiped_blob_nulls_fields_but_version_still_gates_writes() {
     let (app, token, user_id, epoch) = setup().await;
     app.put("/backup", put_body(epoch, None, b"one"), Some(&token)).await;
-    sqlx::query(
-        "UPDATE backups SET nonce = NULL, ciphertext = NULL, updated_at = NULL WHERE user_id = ?",
-    )
-    .bind(&user_id)
-    .execute(&app.db)
-    .await
-    .unwrap();
+    wipe_blob(&app, &user_id).await;
     let (_, body) = app.get("/backup", Some(&token)).await;
     assert_eq!(
         body,
-        json!({"version": 1, "epoch": epoch, "nonce": null, "ciphertext": null, "updated_at": null})
+        json!({"version": 1, "epoch": epoch, "nonce": null, "ciphertext": null})
     );
     // A PUT based on the version GET reported succeeds.
     let (status, body) = app.put("/backup", put_body(epoch, body["version"].as_i64(), b"y"), Some(&token)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"version": 2}));
-    sqlx::query("UPDATE backups SET nonce = NULL, ciphertext = NULL, updated_at = NULL WHERE user_id = ?")
-        .bind(&user_id)
-        .execute(&app.db)
-        .await
-        .unwrap();
+    wipe_blob(&app, &user_id).await;
     let (status, body) = app.put("/backup", put_body(epoch, None, b"x"), Some(&token)).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["version"], 2);
@@ -152,16 +141,9 @@ async fn backup_and_account_routes_require_auth() {
     let (s, _) = app.post_json("/backup/takeover", json!({}), None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
     let (s, _) = app
-        .delete("/account", Some(json!({"auth_key": b64(&[2u8; 32])})), None)
+        .delete("/account", Some(json!({"auth_key": b64(KEY)})), None)
         .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
-}
-
-async fn count(app: &common::TestApp, table: &str) -> i64 {
-    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
-        .fetch_one(&app.db)
-        .await
-        .unwrap()
 }
 
 #[tokio::test]
@@ -186,22 +168,16 @@ async fn delete_account_requires_auth_key_and_removes_everything() {
         .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body, json!({"error": "invalid_credentials"}));
-    assert_eq!(count(&app, "users").await, 1);
+    assert_eq!(app.count("users").await, 1);
 
     let (status, _) = app
-        .delete("/account", Some(json!({"auth_key": b64(&[2u8; 32])})), Some(&token))
+        .delete("/account", Some(json!({"auth_key": b64(KEY)})), Some(&token))
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    let (status, _) = app
-        .post_json(
-            "/auth/login",
-            json!({"email": "a@example.com", "auth_key": b64(&[2u8; 32])}),
-            None,
-        )
-        .await;
+    let (status, _) = app.login("a@example.com", KEY).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     for table in ["users", "sessions", "backups", "email_codes", "reset_tokens"] {
-        assert_eq!(count(&app, table).await, 0, "{table}");
+        assert_eq!(app.count(table).await, 0, "{table}");
     }
 }

@@ -38,9 +38,7 @@ pub fn new_token() -> String {
 
 /// 128-bit random id, hex.
 pub fn new_id() -> String {
-    let mut b = [0u8; 16];
-    OsRng.fill_bytes(&mut b);
-    hex::encode(b)
+    format!("{:032x}", OsRng.gen::<u128>())
 }
 
 /// Deterministic per-email salt for unknown accounts, indistinguishable from a real one.

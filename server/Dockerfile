@@ -11,7 +11,6 @@ RUN useradd --system --uid 10001 --no-create-home meditracker \
     && chown meditracker:meditracker /data
 COPY --from=build /src/target/release/meditracker-server /usr/local/bin/meditracker-server
 USER meditracker
-ENV BIND=0.0.0.0:8080
 EXPOSE 8080
 VOLUME /data
 CMD ["meditracker-server"]

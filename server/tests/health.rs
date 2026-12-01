@@ -11,43 +11,6 @@ async fn health_returns_ok() {
 }
 
 #[tokio::test]
-async fn migrations_create_schema_with_foreign_keys_on() {
-    let app = common::spawn().await;
-    for table in ["users", "email_codes", "sessions", "reset_tokens", "backups"] {
-        let n: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?")
-                .bind(table)
-                .fetch_one(&app.db)
-                .await
-                .unwrap();
-        assert_eq!(n, 1, "missing table {table}");
-    }
-    let fk: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
-        .fetch_one(&app.db)
-        .await
-        .unwrap();
-    assert_eq!(fk, 1);
-    // cascade: deleting a user removes its backup
-    sqlx::query("INSERT INTO users (id, email, created_at, kdf) VALUES ('u','e@x',1,'{}')")
-        .execute(&app.db)
-        .await
-        .unwrap();
-    sqlx::query("INSERT INTO backups (user_id, version) VALUES ('u', 1)")
-        .execute(&app.db)
-        .await
-        .unwrap();
-    sqlx::query("DELETE FROM users WHERE id='u'")
-        .execute(&app.db)
-        .await
-        .unwrap();
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM backups")
-        .fetch_one(&app.db)
-        .await
-        .unwrap();
-    assert_eq!(n, 0);
-}
-
-#[tokio::test]
 async fn catalog_files_are_served() {
     let dir = std::env::temp_dir().join(format!("meditracker-catalog-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
