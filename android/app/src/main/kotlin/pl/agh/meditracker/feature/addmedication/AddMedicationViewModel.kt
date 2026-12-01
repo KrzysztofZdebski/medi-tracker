@@ -53,6 +53,8 @@ data class AddMedicationUiState(
     val editingTime: Int? = null,
     val editingEndDate: Boolean = false,
     val stock: Int = 30,
+    // zapas zmieniony ręcznie: powrót do danych leku nie nadpisuje go już podpowiedzią z opakowania
+    val stockEdited: Boolean = false,
     val threshold: String = "5",
     val discardDialog: Boolean = false,
     val exit: Exit? = null,
@@ -150,6 +152,8 @@ class AddMedicationViewModel(
                         form = product.form ?: unit.label.lowercase(),
                         manufacturer = product.manufacturer.orEmpty(),
                         packageSize = product.packageSize.orEmpty(),
+                        // nowy produkt: zapas znowu z jego opakowania
+                        stockEdited = false,
                         step = Step.Found,
                     )
                 }
@@ -206,7 +210,7 @@ class AddMedicationViewModel(
     }
 
     private fun toDosage() {
-        _state.update { it.copy(stock = initialStock(it.found?.packageCount, it.packageSize, it.kind)) }
+        _state.update { if (it.stockEdited) it else it.copy(stock = initialStock(it.found?.packageCount, it.packageSize, it.kind)) }
         go(Step.Dosage)
     }
 
@@ -274,7 +278,7 @@ class AddMedicationViewModel(
         _state.update { it.copy(exit = Exit.Saved) }
     }
 
-    fun changeStock(delta: Int) = _state.update { it.copy(stock = (it.stock + delta).coerceAtLeast(0)) }
+    fun changeStock(delta: Int) = _state.update { it.copy(stock = (it.stock + delta).coerceAtLeast(0), stockEdited = true) }
 
     fun setThreshold(value: String) = _state.update { it.copy(threshold = value.filter(Char::isDigit).take(4)) }
 
