@@ -1,24 +1,23 @@
 package pl.agh.meditracker.feature
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.data.account.LogoutResult
 import pl.agh.meditracker.data.account.SyncStatus
@@ -27,27 +26,19 @@ import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.data.notifications.NotificationAccess
 import pl.agh.meditracker.data.settings.AppSettings
 import pl.agh.meditracker.data.settings.AppTheme
+import pl.agh.meditracker.feature.account.RestoreChoiceSheet
 import pl.agh.meditracker.feature.settings.*
+import pl.agh.meditracker.screenshot
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
-import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = Application::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class)
 class SettingsScreensTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun screenshot(name: String) {
-        compose.runOnIdle {
-            val view = WindowInspector.getGlobalWindowViews().last()
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val directory = File("build/reports/design-screens").apply { mkdirs() }
-            File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
+    private fun screenshot(name: String) = compose.screenshot(name)
 
     @Test fun settingsAccountRowReflectsState() {
         val actions = mutableListOf<String>()
@@ -268,7 +259,7 @@ class SettingsScreensTest {
         compose.setContent { MediTrackerTheme {
             Column {
                 SyncConflictBannerContent { open = true }
-                if (open) ConflictChoiceSheet(false, null, { open = false }) {}
+                if (open) RestoreChoiceSheet(conflictChoice, false, null, { open = false }) {}
             }
         } }
         compose.onNodeWithText("Konto jest używane na innym urządzeniu").assertIsDisplayed()
@@ -279,17 +270,19 @@ class SettingsScreensTest {
         compose.onNodeWithText("Przywróć dane z konta").assertIsDisplayed()
     }
 
-    @Test fun snoozeRequiresSaveAndCancelPreservesOriginalValue() {
+    // wybór z arkusza działa od razu po dotknięciu; zamknięcie arkusza bez dotknięcia opcji zostawia starą wartość
+    @Test fun snoozeAppliesOnTapAndDismissKeepsOriginalValue() {
         var preferences by mutableStateOf(AppSettings())
         compose.setContent { MediTrackerTheme { SettingsContent(preferences, NotificationAccess(), "0.1", AccountState.LoggedOut, {}, {}, {}, {}, { preferences = preferences.copy(snoozeMinutes = it) }, {}) } }
         compose.onNodeWithText("Przypomnij później").performClick()
         screenshot("settings-snooze")
-        compose.onNodeWithText("30 minut").performClick()
-        compose.onNodeWithText("Anuluj").performClick()
+        compose.onNodeWithText("15 minut").assertIsSelected()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
+        compose.onNodeWithText("Domyślne odroczenie").assertDoesNotExist()
         assertEquals(15, preferences.snoozeMinutes)
         compose.onNodeWithText("Przypomnij później").performClick()
         compose.onNodeWithText("30 minut").performClick()
-        compose.onNodeWithText("Zapisz").performClick()
+        compose.onNodeWithText("Domyślne odroczenie").assertDoesNotExist()
         compose.onNodeWithText("Domyślnie 30 minut").assertIsDisplayed()
         assertEquals(30, preferences.snoozeMinutes)
     }
@@ -304,7 +297,6 @@ class SettingsScreensTest {
         val before = background
         compose.onNodeWithText("Motyw aplikacji").performClick()
         compose.onNodeWithText("Ciemny").performClick()
-        compose.onNodeWithText("Zapisz").performClick()
         compose.waitForIdle()
         assertNotEquals(before, background)
         assertEquals(AppTheme.Dark, preferences.theme)

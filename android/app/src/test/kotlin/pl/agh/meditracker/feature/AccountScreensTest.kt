@@ -1,8 +1,5 @@
 package pl.agh.meditracker.feature
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,33 +10,23 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.data.account.NeedsChoice
 import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.crypto.RecoveryCode
 import pl.agh.meditracker.feature.account.*
 import pl.agh.meditracker.feature.onboarding.WelcomeContent
+import pl.agh.meditracker.screenshot
 import pl.agh.meditracker.ui.navigation.AppNavHost
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = TestApp::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class)
 class AccountScreensTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun screenshot(name: String) {
-        compose.runOnIdle {
-            val view = WindowInspector.getGlobalWindowViews().last()
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val directory = File("build/reports/design-screens").apply { mkdirs() }
-            File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
+    private fun screenshot(name: String) = compose.screenshot(name)
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent { MediTrackerTheme { content() } }
 

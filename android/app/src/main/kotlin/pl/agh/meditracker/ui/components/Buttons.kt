@@ -23,7 +23,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.annotation.RawRes
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -36,7 +35,6 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
-    @RawRes icon: Int? = null,
 ) {
     Button(
         onClick = { if (!loading) onClick() },
@@ -56,8 +54,6 @@ fun PrimaryButton(
                     color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp,
                 )
-            } else if (icon != null) {
-                DesignIcon(icon, 20.dp)
             }
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
@@ -70,7 +66,6 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    @RawRes icon: Int? = null,
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -79,10 +74,7 @@ fun SecondaryButton(
         shape = MaterialTheme.shapes.extraLarge,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) DesignIcon(icon, 20.dp)
-            Text(text, style = MaterialTheme.typography.labelLarge)
-        }
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 

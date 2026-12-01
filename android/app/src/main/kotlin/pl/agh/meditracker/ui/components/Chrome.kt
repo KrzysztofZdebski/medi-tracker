@@ -1,16 +1,19 @@
 package pl.agh.meditracker.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,28 +26,21 @@ import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.annotation.RawRes
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.ui.theme.AppMotion
-import pl.agh.meditracker.ui.theme.MediTrackerTheme
 import pl.agh.meditracker.ui.theme.MotionDuration
 import pl.agh.meditracker.ui.theme.MotionEasing
-import java.time.DayOfWeek
 import pl.agh.meditracker.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,10 +60,10 @@ fun AppTopBar(
         navigationIcon = {
             when {
                 onBack != null -> IconButton(onClick = onBack) {
-                    DesignIcon(R.raw.design_back_24, 24.dp, "Wstecz", tint = MaterialTheme.colorScheme.primary)
+                    DesignIcon(R.drawable.design_back_24, 24.dp, "Wstecz", tint = MaterialTheme.colorScheme.primary)
                 }
                 onClose != null -> IconButton(onClick = onClose) {
-                    DesignIcon(R.raw.design_x_24, 24.dp, "Zamknij")
+                    DesignIcon(R.drawable.design_x_24, 24.dp, "Zamknij")
                 }
             }
         },
@@ -80,18 +76,32 @@ fun AppTopBar(
     )
 }
 
+/** Ekran z paskiem tytułu i przewijaną kolumną treści. */
+@Composable
+fun ScreenColumn(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    padding: PaddingValues = PaddingValues(20.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        AppTopBar(title, onBack = onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+    }
+}
+
 @Composable
 fun NotificationsAction(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        DesignIcon(R.raw.design_bell_24, 24.dp, "Powiadomienia", tint = MaterialTheme.colorScheme.primary)
+        DesignIcon(R.drawable.design_bell_24, 24.dp, "Powiadomienia", tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 private val bottomItems = listOf(
-    "Dzisiaj" to R.raw.design_home_24,
-    "Leki" to R.raw.design_pill_24,
-    "Historia" to R.raw.design_history_24,
-    "Ustawienia" to R.raw.design_settings_24,
+    "Dzisiaj" to R.drawable.design_home_24,
+    "Leki" to R.drawable.design_pill_24,
+    "Historia" to R.drawable.design_history_24,
+    "Ustawienia" to R.drawable.design_settings_24,
 )
 
 @Composable
@@ -103,7 +113,7 @@ fun AppBottomBar(selectedIndex: Int, modifier: Modifier = Modifier, onSelect: (I
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
                 // ikona ozdobna: element ma podpis (label), a stan „wybrane” ustawia NavigationBarItem
-                icon = { DesignIcon(icon, 24.dp, tint = if (selectedIndex == index) colors.onPrimaryContainer else colors.onSurfaceVariant) },
+                icon = { DesignIcon(icon, 24.dp) },
                 // Podpis rośnie z czcionką systemu najwyżej do 130%: przy 200% „Ustawienia” łamało się i wychodziło
                 // poza pasek. TalkBack i tak czyta pełną nazwę, a pozostały tekst aplikacji skaluje się bez limitu.
                 label = {
@@ -112,13 +122,8 @@ fun AppBottomBar(selectedIndex: Int, modifier: Modifier = Modifier, onSelect: (I
                         Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                     }
                 },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.onPrimaryContainer,
-                    selectedTextColor = colors.onSurface,
-                    indicatorColor = colors.primaryContainer,
-                    unselectedIconColor = colors.onSurfaceVariant,
-                    unselectedTextColor = colors.onSurfaceVariant,
-                ),
+                // pozostałe kolory (podpis, niewybrane ikony) to wartości domyślne Material 3
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = colors.onPrimaryContainer, indicatorColor = colors.primaryContainer),
             )
         }
     }
@@ -148,14 +153,13 @@ fun AppBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    @RawRes icon: Int? = null,
+    @DrawableRes icon: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             Modifier
@@ -169,75 +173,6 @@ fun AppBottomSheet(
             if (icon != null) IconBadge(icon, size = 56.dp)
             if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             content()
-        }
-    }
-}
-
-@Composable
-fun AppDialog(
-    title: String,
-    message: String,
-    confirmText: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    dismissText: String? = "Anuluj",
-    @RawRes icon: Int? = null,
-    destructive: Boolean = false,
-) {
-    val colors = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    confirmText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (destructive) colors.error else colors.primary,
-                )
-            }
-        },
-        dismissButton = dismissText?.let {
-            {
-                TextButton(onClick = onDismiss) { Text(it, style = MaterialTheme.typography.labelLarge) }
-            }
-        },
-        icon = icon?.let { { IconBadge(it) } },
-        title = { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) },
-        text = { Text(message, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant) },
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = colors.surface,
-    )
-}
-
-@Preview(showBackground = true, heightDp = 1600)
-@Composable
-private fun ComponentsPreview() {
-    MediTrackerTheme {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            AppTopBar("Dzisiaj", actions = { NotificationsAction {} })
-            PrimaryButton("Zapisz", {})
-            PrimaryButton("Zapisywanie…", {}, loading = true)
-            SecondaryButton("Anuluj", {})
-            DestructiveButton("Usuń lek", {})
-            StatusChip(DoseStatus.Pending)
-            WarningChip()
-            AppAlert("Niski zapas", "Zostało 5 tabletek.", AlertTone.Warning)
-            AppTextField("Metformina", {}, "Nazwa leku")
-            AppTextField("", {}, "Dawka", error = "Pole wymagane")
-            NumberStepper("1", {}, {})
-            TimeChip("08:00", {}, onEdit = {})
-            DaySelector(setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), {})
-            DoseCard("08:00", "Metformina", "500 mg · 1 tabletka", DoseStatus.Pending, {}, onClick = {})
-            DoseCard("20:00", "Metformina", "500 mg · 1 tabletka", DoseStatus.Taken, {}, onClick = {})
-            MedicationCard(
-                "Metformina", "500 mg · tabletki", "Codziennie · 08:00 i 20:00",
-                "5 tabletek", StockLevel.Low, 0.15f, "Około 2 dni stosowania", {},
-            )
-            AppBottomBar(0) {}
         }
     }
 }

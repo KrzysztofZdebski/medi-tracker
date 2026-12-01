@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +52,7 @@ fun VerifyEmailContent(
         headline = if (wrongCode) "Kod jest nieprawidłowy" else "Sprawdź swoją skrzynkę",
         body = if (wrongCode) "Wpisz aktualny kod potwierdzający swój adres e-mail." else "Wpisz kod, który wysłaliśmy na $email.",
         onBack = null,
-        icon = R.raw.design_mail_24,
+        icon = R.drawable.design_mail_24,
     ) {
         if (error != null && !wrongCode) AuthErrorAlert(error)
         AppTextField(

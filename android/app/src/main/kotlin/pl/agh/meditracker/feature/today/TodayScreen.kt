@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -206,7 +205,7 @@ private fun NextDoseCard(dose: Dose, state: TodayUiState) {
     Surface(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = MaterialTheme.shapes.large, color = colors.primaryContainer) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                DesignIcon(R.raw.design_clock_24, 20.dp, tint = colors.primary)
+                DesignIcon(R.drawable.design_clock_24, 20.dp, tint = colors.primary)
                 Text("NAJBLIŻSZA DAWKA", style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer)
             }
             Text(
@@ -232,7 +231,7 @@ private fun NextDoseCard(dose: Dose, state: TodayUiState) {
 private fun EmptyToday(onAddMedication: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EmptyState(
-            icon = R.raw.design_calendar_days_24,
+            icon = R.drawable.design_calendar_days_24,
             title = "Zacznij od pierwszego leku",
             message = "Dodaj lek i ustaw godziny. Tutaj zobaczysz swój plan na każdy dzień.",
             actionText = "Dodaj pierwszy lek",

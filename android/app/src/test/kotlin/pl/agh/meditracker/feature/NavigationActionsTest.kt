@@ -11,7 +11,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.model.*
 import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.ui.navigation.AppNavHost
@@ -19,8 +18,7 @@ import pl.agh.meditracker.ui.theme.MediTrackerTheme
 import java.time.*
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = TestApp::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class)
 class NavigationActionsTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

@@ -3,7 +3,6 @@ package pl.agh.meditracker.feature.addmedication
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -11,11 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +50,7 @@ fun AddMedicationScreen(onClose: () -> Unit, onSaved: () -> Unit, medicationId: 
 @Composable
 fun AddMedicationContent(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
     BackHandler(enabled = state.exit == null) { viewModel.back() }
-    if (state.step in setOf(Step.Ean, Step.Recognizing, Step.NotFound, Step.LookupError)) {
+    if (state.step in scannerSteps) {
         ScannerFlow(state, viewModel)
         return
     }

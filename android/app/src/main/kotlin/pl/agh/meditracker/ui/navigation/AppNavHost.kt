@@ -8,12 +8,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -57,7 +59,7 @@ import pl.agh.meditracker.ui.theme.AppMotion
 
 private val tabs = listOf("today", "medications", "history", "settings")
 
-// Trasy konta leżą w grafie "auth"; argument `from` (onboarding | settings) mówi, dokąd wracamy po przepływie.
+// Trasy konta leżą w grafie "auth"; dokąd wracamy po przepływie, mówi `onboarded` w AppNavHost.
 private const val AUTH = "auth"
 private const val REGISTER = "register"
 private const val VERIFY = "verify"
@@ -75,12 +77,7 @@ private const val SESSION_EXPIRED = "session-expired"
 private const val MEDICATIONS = "medications?added={added}"
 private const val REMOVED_MEDICATIONS = "removedMedications"
 
-private const val FROM_ONBOARDING = "onboarding"
-private const val FROM_SETTINGS = "settings"
-
-private fun authPattern(name: String) = "$AUTH/$name?from={from}"
-
-private fun authRoute(name: String, from: String) = "$AUTH/$name?from=$from"
+private fun authRoute(name: String) = "$AUTH/$name"
 
 @Composable
 fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
@@ -98,12 +95,12 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
             is AccountState.ShowRecoveryCode -> RECOVERY_CODE
             else -> null
         }
-        val from = if (onboardingDone) FROM_SETTINGS else FROM_ONBOARDING
-        Triple(from, authStart, if (authStart != null) AUTH else if (onboardingDone) "today" else "onboarding?step={step}")
+        authStart to (if (authStart != null) AUTH else if (onboardingDone) "today" else "onboarding?step={step}")
     }
-    val (coldFrom, authStart, startRoute) = coldStart
-    // `from` ma domyślną wartość tylko dla zimnego startu; każda nawigacja podaje je jawnie
-    val fromArg = listOf(navArgument("from") { type = NavType.StringType; defaultValue = coldFrom })
+    val (authStart, startRoute) = coldStart
+    // Przed końcem onboardingu przepływ konta zaczął się na O01 (albo wraca po zimnym starcie w jego trakcie) i kończy
+    // onboarding; potem zaczyna się w Ustawieniach i tam wraca.
+    var onboarded by rememberSaveable { mutableStateOf(onboardingDone) }
 
     // wszystkie ekrany grafu dzielą jeden AuthViewModel (e-mail resetu, nowy kod z resetu bez kodu)
     @Composable
@@ -112,9 +109,13 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
         return appViewModel(owner) { AuthViewModel(it.account) { it.backup.afterLogin() } }
     }
 
-    fun NavBackStackEntry.from() = arguments?.getString("from") ?: coldFrom
-
     fun goToday() = nav.navigate("today") { popUpTo(nav.graph.id) { inclusive = true } }
+
+    fun finishOnboarding() {
+        onboarded = true
+        onOnboardingFinished()
+        goToday()
+    }
 
     // Wyjście z grafu "auth" do ustawień pod spodem. Gdy ich tam nie ma (start z kodem do zapisania), idziemy do Dzisiaj zamiast do pustego stosu.
     fun leaveAuth() {
@@ -123,8 +124,8 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
     }
 
     // przejście do kroku `name` z wycięciem kroku `replacing` ze stosu (Wstecz nie wraca do wypełnionego już ekranu)
-    fun replaceWith(name: String, from: String, replacing: String) =
-        nav.navigate(authRoute(name, from)) { popUpTo(authPattern(replacing)) { inclusive = true } }
+    fun replaceWith(name: String, replacing: String) =
+        nav.navigate(authRoute(name)) { popUpTo(authRoute(replacing)) { inclusive = true } }
 
     Box {
         Scaffold(
@@ -142,109 +143,88 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
             ) {
                 composable("onboarding?step={step}", arguments = listOf(navArgument("step") { defaultValue = "welcome" })) { e ->
                     OnboardingScreen(
-                        onFinished = {
-                            onOnboardingFinished()
-                            goToday()
-                        },
-                        onCreateAccount = { nav.navigate(authRoute(REGISTER, FROM_ONBOARDING)) },
-                        onLogin = { nav.navigate(authRoute(LOGIN, FROM_ONBOARDING)) },
+                        onFinished = ::finishOnboarding,
+                        onCreateAccount = { nav.navigate(authRoute(REGISTER)) },
+                        onLogin = { nav.navigate(authRoute(LOGIN)) },
                         startAtReminders = e.arguments?.getString("step") == "reminders",
                     )
                 }
-                navigation(startDestination = authPattern(authStart ?: REGISTER), route = AUTH) {
-                    composable(authPattern(REGISTER), fromArg) { e ->
-                        val from = e.from()
+                navigation(startDestination = authRoute(authStart ?: REGISTER), route = AUTH) {
+                    composable(authRoute(REGISTER)) { e ->
                         RegisterScreen(
                             authViewModel(e),
                             onBack = { nav.popBackStack() },
-                            onRegistered = { nav.navigate(authRoute(VERIFY, from)) },
-                            onLogin = { replaceWith(LOGIN, from, REGISTER) },
+                            onRegistered = { nav.navigate(authRoute(VERIFY)) },
+                            onLogin = { replaceWith(LOGIN, REGISTER) },
                         )
                     }
-                    composable(authPattern(VERIFY), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(VERIFY)) { e ->
                         VerifyEmailScreen(
                             authViewModel(e),
                             // z U04 nie ma powrotu do wypełnionej rejestracji, a konto jest już utworzone
                             onVerified = {
-                                val hasRegister = runCatching { nav.getBackStackEntry(authPattern(REGISTER)) }.isSuccess
-                                replaceWith(READY, from, if (hasRegister) REGISTER else VERIFY)
+                                val hasRegister = runCatching { nav.getBackStackEntry(authRoute(REGISTER)) }.isSuccess
+                                replaceWith(READY, if (hasRegister) REGISTER else VERIFY)
                             },
-                            onChangeEmail = { replaceWith(REGISTER, from, VERIFY) },
+                            onChangeEmail = { replaceWith(REGISTER, VERIFY) },
                         )
                     }
-                    composable(authPattern(READY), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(READY)) { e ->
                         // Wstecz z U04 prowadzi do zapisania kodu, nie z powrotem do rejestracji
-                        BackHandler { replaceWith(RECOVERY_CODE, from, READY) }
-                        AccountReadyScreen(authViewModel(e), onNext = { replaceWith(RECOVERY_CODE, from, READY) })
+                        BackHandler { replaceWith(RECOVERY_CODE, READY) }
+                        AccountReadyScreen(authViewModel(e), onNext = { replaceWith(RECOVERY_CODE, READY) })
                     }
-                    composable(authPattern(RECOVERY_CODE), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(RECOVERY_CODE)) { e ->
                         val vm = authViewModel(e)
                         RecoveryCodeScreen(vm, onDone = {
                             when {
                                 // nowy kod po resecie bez kodu: dalej U08, potem logowanie (R7)
-                                vm.wipeCode != null -> replaceWith(RESET_DONE, from, RECOVERY_CODE)
-                                from == FROM_ONBOARDING -> nav.navigate("onboarding?step=reminders") { popUpTo(nav.graph.id) { inclusive = true } }
+                                vm.wipeCode != null -> replaceWith(RESET_DONE, RECOVERY_CODE)
+                                !onboarded -> nav.navigate("onboarding?step=reminders") { popUpTo(nav.graph.id) { inclusive = true } }
                                 else -> leaveAuth()
                             }
                         })
                     }
-                    composable(authPattern(LOGIN), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(LOGIN)) { e ->
                         val vm = authViewModel(e)
                         LoginScreen(
                             vm,
                             onBack = { nav.popBackStack() },
-                            onLoggedIn = {
-                                // logowanie z onboardingu kończy go tak jak O02; pytanie przywróć / zachowaj wyskoczy nad Dzisiaj
-                                if (from == FROM_ONBOARDING) {
-                                    onOnboardingFinished()
-                                    goToday()
-                                } else {
-                                    leaveAuth()
-                                }
-                            },
-                            onForgotPassword = { nav.navigate(authRoute(RESET_EMAIL, from)) },
-                            onCreateAccount = { replaceWith(REGISTER, from, LOGIN) },
+                            // logowanie z onboardingu kończy go tak jak O02; pytanie przywróć / zachowaj wyskoczy nad Dzisiaj
+                            onLoggedIn = { if (!onboarded) finishOnboarding() else leaveAuth() },
+                            onForgotPassword = { nav.navigate(authRoute(RESET_EMAIL)) },
+                            onCreateAccount = { replaceWith(REGISTER, LOGIN) },
                         )
                     }
-                    composable(authPattern(RESET_EMAIL), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(RESET_EMAIL)) { e ->
                         val vm = authViewModel(e)
-                        ResetEmailScreen(vm, vm.resetEmail, onBack = { nav.popBackStack() }, onSent = { nav.navigate(authRoute(RESET_CODE, from)) })
+                        ResetEmailScreen(vm, vm.resetEmail, onBack = { nav.popBackStack() }, onSent = { nav.navigate(authRoute(RESET_CODE)) })
                     }
-                    composable(authPattern(RESET_CODE), fromArg) { e ->
-                        val from = e.from()
-                        ResetCodeScreen(authViewModel(e), onBack = { nav.popBackStack() }, onVerified = { nav.navigate(authRoute(RESET_RECOVERY, from)) })
+                    composable(authRoute(RESET_CODE)) { e ->
+                        ResetCodeScreen(authViewModel(e), onBack = { nav.popBackStack() }, onVerified = { nav.navigate(authRoute(RESET_RECOVERY)) })
                     }
-                    composable(authPattern(RESET_RECOVERY), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(RESET_RECOVERY)) { e ->
                         ResetRecoveryScreen(
                             authViewModel(e), onBack = { nav.popBackStack() },
-                            onCodeAccepted = { nav.navigate(authRoute(RESET_PASSWORD, from)) },
-                            onNoCode = { nav.navigate(authRoute(RESET_PASSWORD, from)) },
+                            onCodeAccepted = { nav.navigate(authRoute(RESET_PASSWORD)) },
+                            onNoCode = { nav.navigate(authRoute(RESET_PASSWORD)) },
                         )
                     }
-                    composable(authPattern(RESET_PASSWORD), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(RESET_PASSWORD)) { e ->
                         NewPasswordScreen(authViewModel(e), onBack = { nav.popBackStack() }, onSaved = { showCode ->
-                            replaceWith(if (showCode) RECOVERY_CODE else RESET_DONE, from, RESET_EMAIL)
+                            replaceWith(if (showCode) RECOVERY_CODE else RESET_DONE, RESET_EMAIL)
                         })
                     }
-                    composable(authPattern(RESET_DONE), fromArg) { e ->
-                        val from = e.from()
+                    composable(authRoute(RESET_DONE)) { e ->
                         val vm = authViewModel(e)
                         ResetDoneContent(onLogin = {
                             vm.finishReset()
-                            replaceWith(LOGIN, from, LOGIN)
+                            replaceWith(LOGIN, LOGIN)
                         })
                     }
                     // U13: bez wyzwalacza na starcie; wiersz w ustawieniach (Task 13) otwiera tę trasę
-                    composable(authPattern(SESSION_EXPIRED), fromArg) { e ->
-                        val from = e.from()
-                        SessionExpiredContent(onBack = { nav.popBackStack() }, onLogin = { replaceWith(LOGIN, from, SESSION_EXPIRED) })
+                    composable(authRoute(SESSION_EXPIRED)) {
+                        SessionExpiredContent(onBack = { nav.popBackStack() }, onLogin = { replaceWith(LOGIN, SESSION_EXPIRED) })
                     }
                 }
                 composable("today") {
@@ -300,8 +280,8 @@ fun AppNavHost(onboardingDone: Boolean, onOnboardingFinished: () -> Unit) {
                             nav.navigate(
                                 when (state) {
                                     is AccountState.LoggedIn -> "account"
-                                    is AccountState.SessionExpired -> authRoute(SESSION_EXPIRED, FROM_SETTINGS)
-                                    else -> authRoute(LOGIN, FROM_SETTINGS)
+                                    is AccountState.SessionExpired -> authRoute(SESSION_EXPIRED)
+                                    else -> authRoute(LOGIN)
                                 },
                             )
                         },

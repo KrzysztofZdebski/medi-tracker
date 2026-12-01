@@ -1,13 +1,11 @@
 package pl.agh.meditracker.feature.account
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,16 +31,13 @@ fun AccountReadyScreen(viewModel: AuthViewModel, onNext: () -> Unit) {
 fun AccountReadyContent(email: String, onNext: () -> Unit) {
     OnboardingLayout(
         title = "Konto gotowe",
-        icon = R.raw.design_check_20,
+        icon = R.drawable.design_check_20,
         headline = "Witaj w mediTracker",
         body = "Twój adres e-mail został potwierdzony. Został jeszcze jeden krok: zapisz kod odzyskiwania.",
     ) {
-        Surface(
-            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
+        OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DesignIcon(R.raw.design_user_24, 24.dp, tint = MaterialTheme.colorScheme.primary)
+                DesignIcon(R.drawable.design_user_24, 24.dp, tint = MaterialTheme.colorScheme.primary)
                 Text(email, style = MaterialTheme.typography.bodyLarge)
             }
         }

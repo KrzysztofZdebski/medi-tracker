@@ -5,11 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
-import androidx.annotation.RawRes
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,46 +72,42 @@ fun AccessibilityContent(
     onSystemSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Dostępność", onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Caption("Te ustawienia dotyczą tylko aplikacji mediTracker na tym telefonie. Nie zmieniają ustawień Androida i nie trafiają do kopii na koncie.")
+    ScreenColumn("Dostępność", onBack) {
+        Caption("Te ustawienia dotyczą tylko aplikacji mediTracker na tym telefonie. Nie zmieniają ustawień Androida i nie trafiają do kopii na koncie.")
 
-            SectionHeading(R.raw.design_a_large_small_24, "Rozmiar tekstu")
-            SettingsCard { FontScaleControl(preferences.fontScale, onFontScale) }
+        SectionHeading(R.drawable.design_a_large_small_24, "Rozmiar tekstu")
+        SettingsCard { FontScaleControl(preferences.fontScale, onFontScale) }
 
-            SectionHeading(R.raw.design_contrast_24, "Wysoki kontrast")
-            SettingsCard {
-                SwitchRow(
-                    "Wysoki kontrast", preferences.highContrast, onHighContrast,
-                    subtitle = "Mocniejsze kolory tekstu, obramowań i komunikatów",
-                )
-            }
-
-            SectionHeading(R.raw.design_zap_off_24, "Animacje")
-            val reduced = systemReducedMotion || preferences.reduceMotion
-            SettingsCard {
-                SwitchRow(
-                    "Ogranicz animacje", reduced, onReduceMotion,
-                    subtitle = when {
-                        systemReducedMotion -> "Włączone w ustawieniach Androida"
-                        reduced -> "Włączone"
-                        else -> "Wyłączone"
-                    },
-                    enabled = !systemReducedMotion,
-                )
-            }
-            Caption("Dotyczy animacji aplikacji: przejść między ekranami i pojawiania się elementów. Animacje wbudowanych kontrolek systemu zależą od ustawienia Androida.")
-
-            SectionHeading(R.raw.design_accessibility_24, "Czytnik ekranu (TalkBack)")
-            SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    screenReaderSupport.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                }
-            }
-            SecondaryButton("Otwórz ustawienia dostępności Androida", onSystemSettings)
+        SectionHeading(R.drawable.design_contrast_24, "Wysoki kontrast")
+        SettingsCard {
+            SwitchRow(
+                "Wysoki kontrast", preferences.highContrast, onHighContrast,
+                subtitle = "Mocniejsze kolory tekstu, obramowań i komunikatów",
+            )
         }
+
+        SectionHeading(R.drawable.design_zap_off_24, "Animacje")
+        val reduced = systemReducedMotion || preferences.reduceMotion
+        SettingsCard {
+            SwitchRow(
+                "Ogranicz animacje", reduced, onReduceMotion,
+                subtitle = when {
+                    systemReducedMotion -> "Włączone w ustawieniach Androida"
+                    reduced -> "Włączone"
+                    else -> "Wyłączone"
+                },
+                enabled = !systemReducedMotion,
+            )
+        }
+        Caption("Dotyczy animacji aplikacji: przejść między ekranami i pojawiania się elementów. Animacje wbudowanych kontrolek systemu zależą od ustawienia Androida.")
+
+        SectionHeading(R.drawable.design_accessibility_24, "Czytnik ekranu (TalkBack)")
+        SettingsCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                screenReaderSupport.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        SecondaryButton("Otwórz ustawienia dostępności Androida", onSystemSettings)
     }
 }
 
@@ -131,7 +124,7 @@ private val screenReaderSupport = listOf(
 )
 
 @Composable
-private fun SectionHeading(@RawRes icon: Int, text: String) {
+private fun SectionHeading(@DrawableRes icon: Int, text: String) {
     Row(
         Modifier.semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,

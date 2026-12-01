@@ -8,11 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import pl.agh.meditracker.core.BusyViewModel
 import pl.agh.meditracker.data.account.LogoutResult
+import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
 import pl.agh.meditracker.ui.components.AppBottomSheet
@@ -28,33 +26,20 @@ import pl.agh.meditracker.ui.components.PrimaryButton
 class LogoutViewModel(
     private val logout: suspend (force: Boolean) -> LogoutResult,
     private val decisionPending: () -> Boolean,
-) : ViewModel() {
+) : BusyViewModel<ApiError>(ApiError.Server) {
     enum class Phase { Confirm, Unsynced, DecisionPending }
 
     var phase by mutableStateOf(Phase.Confirm)
-        private set
-    var busy by mutableStateOf(false)
         private set
 
     fun reset() {
         if (!busy) phase = Phase.Confirm
     }
 
+    // wyjątek traktujemy jak nieudane wylogowanie: nic nie zostało skasowane
     fun logout(force: Boolean, onDone: () -> Unit) {
-        if (busy) return
-        busy = true
-        viewModelScope.launch {
-            try {
-                if (logout(force) == LogoutResult.Done) onDone()
-                else phase = if (decisionPending()) Phase.DecisionPending else Phase.Unsynced
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                phase = if (decisionPending()) Phase.DecisionPending else Phase.Unsynced
-            } finally {
-                busy = false
-            }
-        }
+        val notDone = { phase = if (decisionPending()) Phase.DecisionPending else Phase.Unsynced }
+        launchOp(notDone) { if (logout(force) == LogoutResult.Done) onDone() else notDone() }
     }
 }
 

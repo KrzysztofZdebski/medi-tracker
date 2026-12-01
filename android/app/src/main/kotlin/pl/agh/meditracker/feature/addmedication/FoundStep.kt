@@ -1,14 +1,12 @@
 package pl.agh.meditracker.feature.addmedication
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,15 +31,10 @@ fun FoundStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
         if (state.found?.fromOnline == true) {
             AppAlert("Dane z Open Food Facts (baza społecznościowa)", "Sprawdź je z opakowaniem.", AlertTone.Info)
         }
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
+        OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    DesignIcon(if (supplement) R.raw.design_leaf_24 else R.raw.design_pill_24, 36.dp, tint = colors.primary)
+                    DesignIcon(if (supplement) R.drawable.design_leaf_24 else R.drawable.design_pill_24, 36.dp, tint = colors.primary)
                     Text(state.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 }
                 Text(
@@ -55,7 +48,7 @@ fun FoundStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             }
         }
         PrimaryButton("Dodaj do moich leków", viewModel::acceptFound)
-        SecondaryButton("Popraw dane", viewModel::editFound)
+        SecondaryButton("Popraw dane", viewModel::addManually)
         Caption("W następnym kroku ustawisz dawkowanie i zapas.")
     }
 }

@@ -1,13 +1,12 @@
 package pl.agh.meditracker.feature.account
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,12 +76,12 @@ fun LoginContent(
     }
 
     when {
-        busy -> OnboardingLayout("Logowanie", R.raw.design_lock_24, "Logowanie…", "Sprawdzamy dane Twojego konta.") {
+        busy -> OnboardingLayout("Logowanie", R.drawable.design_lock_24, "Logowanie…", "Sprawdzamy dane Twojego konta.") {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainer)
             PrimaryButton("Logowanie…", {}, loading = true)
         }
         error == AuthError.Network -> OnboardingLayout(
-            "Brak połączenia", R.raw.design_wifi_44, "Nie można się zalogować",
+            "Brak połączenia", R.drawable.design_wifi_44, "Nie można się zalogować",
             "Sprawdź połączenie z internetem i spróbuj ponownie.", onBack = onDismissError,
         ) {
             PrimaryButton("Spróbuj ponownie", { submit() })
@@ -105,10 +104,7 @@ fun LoginContent(
                 AppTextField(password, { password = it }, "Hasło", password = true)
                 PrimaryButton("Zaloguj się", { submit() })
                 AppTextButton("Nie pamiętasz hasła?", onForgotPassword, Modifier.align(Alignment.CenterHorizontally))
-                Surface(
-                    Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
+                OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Pierwszy raz w mediTracker?", style = MaterialTheme.typography.titleMedium)
                         Text(

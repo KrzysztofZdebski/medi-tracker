@@ -48,7 +48,7 @@ fun DetailsStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) 
             onValueChange = {},
             label = "Postać i jednostka *",
             onClick = { unitPicker = true },
-            trailingIcon = R.raw.design_chevron_down_24,
+            trailingIcon = R.drawable.design_chevron_down_24,
             tall = state.editingId != null,
         )
         AppTextField(state.manufacturer, { viewModel.updateDetails(manufacturer = it) }, "Producent · opcjonalnie", tall = state.editingId != null)

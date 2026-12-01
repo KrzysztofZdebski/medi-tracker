@@ -1,6 +1,6 @@
 package pl.agh.meditracker.ui.components
 
-import androidx.annotation.RawRes
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +60,7 @@ fun AppTextField(
     readOnly: Boolean = false,
     onClick: (() -> Unit)? = null,
     placeholder: String? = null,
-    @RawRes trailingIcon: Int? = null,
+    @DrawableRes trailingIcon: Int? = null,
     tall: Boolean = false,
     password: Boolean = false,
 ) {
@@ -127,7 +127,7 @@ fun AppTextField(
                         if (password) {
                             IconButton(onClick = { revealed = !revealed }, enabled = enabled) {
                                 DesignIcon(
-                                    if (revealed) R.raw.design_eye_off_24 else R.raw.design_eye_24,
+                                    if (revealed) R.drawable.design_eye_off_24 else R.drawable.design_eye_24,
                                     24.dp,
                                     if (revealed) "Ukryj hasło" else "Pokaż hasło",
                                     tint = colors.onSurfaceVariant,
@@ -174,34 +174,31 @@ fun NumberStepper(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     modifier: Modifier = Modifier,
-    isError: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clip(shape)
+            .clip(MaterialTheme.shapes.small)
             .background(colors.surface)
-            .then(if (isError) Modifier.border(2.dp, colors.error, shape) else Modifier)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val buttonModifier = Modifier.size(48.dp).padding(6.dp).background(colors.surfaceContainer, MaterialTheme.shapes.extraSmall)
         IconButton(onClick = onMinus, modifier = buttonModifier) {
-            DesignIcon(R.raw.design_minus_24, 24.dp, "Zmniejsz", tint = colors.primary)
+            DesignIcon(R.drawable.design_minus_24, 24.dp, "Zmniejsz", tint = colors.primary)
         }
         Text(
             value,
             // po „Zmniejsz”/„Zwiększ” TalkBack odczyta nową wartość
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium,
-            color = if (isError) colors.error else colors.onSurface,
+            color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
         IconButton(onClick = onPlus, modifier = buttonModifier) {
-            DesignIcon(R.raw.design_plus_24, 24.dp, "Zwiększ", tint = colors.primary)
+            DesignIcon(R.drawable.design_plus_24, 24.dp, "Zwiększ", tint = colors.primary)
         }
     }
 }
@@ -211,38 +208,35 @@ fun TimeChip(
     time: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selected: Boolean = false,
     onEdit: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 64.dp).semantics {
-            if (selected) stateDescription = "wybrana"
-        },
+        modifier = modifier.heightIn(min = 64.dp),
         shape = MaterialTheme.shapes.small,
-        color = if (selected) colors.primaryContainer else colors.surface,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
-        border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
+        color = colors.surface,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Row(
             Modifier.padding(start = 16.dp, end = if (onEdit != null) 4.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DesignIcon(R.raw.design_clock_24, 24.dp, tint = colors.primary)
+            DesignIcon(R.drawable.design_clock_24, 24.dp, tint = colors.primary)
             Text(time, style = MaterialTheme.typography.labelLarge)
             if (onEdit != null) {
                 // 48 dp: minimalny obszar dotyku; opis z godziną, bo przycisków „Edytuj” jest kilka
                 IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                    DesignIcon(R.raw.design_edit_20, 20.dp, "Edytuj godzinę $time", tint = colors.onSurfaceVariant)
+                    DesignIcon(R.drawable.design_edit_20, 20.dp, "Edytuj godzinę $time", tint = colors.onSurfaceVariant)
                 }
             }
         }
     }
 }
 
-private val dayLabels = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
+val shortDayLabels = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
 private val dayNames = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 
 @Composable
@@ -267,7 +261,7 @@ fun DaySelector(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    dayLabels[index],
+                    shortDayLabels[index],
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isSelected) colors.onPrimary else colors.onSurface,
                 )

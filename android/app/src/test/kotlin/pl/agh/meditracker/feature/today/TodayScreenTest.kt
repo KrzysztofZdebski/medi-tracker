@@ -19,7 +19,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
@@ -31,8 +30,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = TestApp::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class)
 class TodayScreenTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

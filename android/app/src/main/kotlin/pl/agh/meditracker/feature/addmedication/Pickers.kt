@@ -1,6 +1,5 @@
 package pl.agh.meditracker.feature.addmedication
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,9 +9,9 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
@@ -74,9 +73,6 @@ fun TimeStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             modifier = Modifier.align(Alignment.CenterHorizontally),
             colors = TimePickerDefaults.colors(
                 clockDialColor = colors.surfaceContainer,
-                selectorColor = colors.primary,
-                timeSelectorSelectedContainerColor = colors.primaryContainer,
-                timeSelectorSelectedContentColor = colors.onPrimaryContainer,
                 timeSelectorUnselectedContainerColor = colors.surfaceContainer,
             ),
         )
@@ -107,12 +103,7 @@ fun DateStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
     StepColumn {
         Caption(if (end) "Data zakończenia" else "Data rozpoczęcia")
         Text(selected?.let(::formatLongDate) ?: "Bez daty zakończenia", style = MaterialTheme.typography.headlineMedium)
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
+        OutlinedCard(Modifier.fillMaxWidth()) {
             DatePicker(
                 state = picker,
                 title = null,

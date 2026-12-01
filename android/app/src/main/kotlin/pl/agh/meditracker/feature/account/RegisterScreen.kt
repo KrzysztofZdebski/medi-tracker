@@ -50,8 +50,8 @@ fun RegisterContent(
     var repeat by remember { mutableStateOf("") }
     var attempted by remember { mutableStateOf(false) }
     val emailError = if (attempted && !isValidEmail(email)) "Wpisz poprawny adres e-mail." else null
-    val passwordError = if (attempted && password.length < MIN_PASSWORD) "Hasło musi mieć co najmniej $MIN_PASSWORD znaków." else null
-    val repeatError = if (attempted && password != repeat) "Hasła muszą być identyczne." else null
+    val passwordError = passwordError(attempted, password)
+    val repeatError = repeatError(attempted, password, repeat)
     val hasErrors = emailError != null || passwordError != null || repeatError != null
 
     AuthLayout("Utwórz konto", "Zacznij od swojego konta", "Podaj e-mail i ustaw hasło do mediTracker.", onBack) {

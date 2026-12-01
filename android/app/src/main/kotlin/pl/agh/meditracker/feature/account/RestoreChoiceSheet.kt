@@ -1,30 +1,17 @@
 package pl.agh.meditracker.feature.account
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import pl.agh.meditracker.R
+import pl.agh.meditracker.core.BusyViewModel
 import pl.agh.meditracker.core.appViewModel
 import pl.agh.meditracker.data.account.BackupSync
 import pl.agh.meditracker.data.account.NeedsChoice
@@ -32,12 +19,12 @@ import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
+import pl.agh.meditracker.ui.components.AppBottomSheet
 import pl.agh.meditracker.ui.components.AppTextButton
-import pl.agh.meditracker.ui.components.IconBadge
 import pl.agh.meditracker.ui.components.PrimaryButton
 import pl.agh.meditracker.ui.components.SecondaryButton
 
-class RestoreChoiceViewModel(private val backup: BackupSync) : ViewModel() {
+class RestoreChoiceViewModel(private val backup: BackupSync) : BusyViewModel<ApiError>(ApiError.Server) {
     val choice = backup.pendingChoice
 
     /**
@@ -64,44 +51,11 @@ class RestoreChoiceViewModel(private val backup: BackupSync) : ViewModel() {
      */
     fun reopen() {
         postponed = false
-        if (backup.pendingChoice.value != null || busy) return
-        busy = true
-        error = null
-        viewModelScope.launch {
-            try {
-                error = backup.afterLogin()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = ApiError.Server
-            } finally {
-                busy = false
-            }
-        }
+        if (backup.pendingChoice.value == null) launchOp { error = backup.afterLogin() }
     }
-    var busy by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<ApiError?>(null)
-        private set
 
     /** Przy błędzie sheet zostaje otwarty, a dane na telefonie bez zmian (BackupSync odpowiada za tę gwarancję). */
-    fun choose(restore: Boolean) {
-        if (busy) return
-        busy = true
-        error = null
-        viewModelScope.launch {
-            try {
-                val result = backup.resolve(restore)
-                if (result is ApiResult.Err) error = result.error
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = ApiError.Server
-            } finally {
-                busy = false
-            }
-        }
-    }
+    fun choose(restore: Boolean) = launchOp { error = (backup.resolve(restore) as? ApiResult.Err)?.error }
 }
 
 /**
@@ -124,7 +78,6 @@ fun RestoreChoiceHost() {
  * Domyślny (pierwszy) przycisk to zawsze „przywróć” albo „zacznij z pustym kontem”: nie nadpisuje niczego, czego
  * użytkownik nie wybrał wprost. „Później” (także gest i wstecz) tylko chowa pytanie: bez sieci nie może blokować aplikacji (R23).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RestoreChoiceSheet(choice: NeedsChoice, busy: Boolean, error: ApiError?, onLater: () -> Unit, onChoose: (restore: Boolean) -> Unit) {
     val withBackup = choice.accountHasBackup
@@ -139,31 +92,20 @@ fun RestoreChoiceSheet(choice: NeedsChoice, busy: Boolean, error: ApiError?, onL
     val keepLabel = if (withBackup) "Zachowaj dane z tego telefonu" else "Przenieś dane z tego telefonu na konto"
     val restoreNote = if (withBackup) "Dane na telefonie zostaną zastąpione danymi z konta." else "Dane z tego telefonu znikną, a konto zostanie puste."
     val keepNote = if (withBackup) "Kopia na koncie zostanie zastąpiona danymi z tego telefonu." else "Dane z tego telefonu staną się kopią na koncie."
-    ModalBottomSheet(
-        onDismissRequest = onLater,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            IconBadge(R.raw.design_lock_24, size = 56.dp)
-            Text("Co zrobić z danymi?", style = MaterialTheme.typography.titleLarge)
-            Text(explanation, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (error != null) {
-                AppAlert(
-                    "Nie udało się",
-                    if (error == ApiError.UnreadableBackup) "Nie udało się odczytać kopii z konta. Dane na telefonie pozostały bez zmian."
-                    else "Sprawdź połączenie z internetem i spróbuj ponownie. Dane na telefonie pozostały bez zmian.",
-                    AlertTone.Error,
-                )
-            }
-            PrimaryButton(restoreLabel, { onChoose(true) }, loading = busy)
-            Text(restoreNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SecondaryButton(keepLabel, { onChoose(false) }, enabled = !busy)
-            Text(keepNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            AppTextButton("Później", onLater, Modifier.align(Alignment.CenterHorizontally), enabled = !busy)
+    AppBottomSheet(onLater, title = "Co zrobić z danymi?", icon = R.drawable.design_lock_24) {
+        Text(explanation, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (error != null) {
+            AppAlert(
+                "Nie udało się",
+                if (error == ApiError.UnreadableBackup) "Nie udało się odczytać kopii z konta. Dane na telefonie pozostały bez zmian."
+                else "Sprawdź połączenie z internetem i spróbuj ponownie. Dane na telefonie pozostały bez zmian.",
+                AlertTone.Error,
+            )
         }
+        PrimaryButton(restoreLabel, { onChoose(true) }, loading = busy)
+        Text(restoreNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SecondaryButton(keepLabel, { onChoose(false) }, enabled = !busy)
+        Text(keepNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppTextButton("Później", onLater, Modifier.align(Alignment.CenterHorizontally), enabled = !busy)
     }
 }

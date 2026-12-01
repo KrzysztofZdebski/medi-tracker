@@ -23,13 +23,15 @@ import java.time.LocalTime
 
 enum class Step { Method, Ean, Recognizing, NotFound, LookupError, Found, Details, Dosage, Stock, Time, Date }
 
+/** Kroki rysowane przez ScannerFlow zamiast kreatora. */
+val scannerSteps = setOf(Step.Ean, Step.Recognizing, Step.NotFound, Step.LookupError)
+
 enum class Exit { Closed, Saved }
 
 data class AddMedicationUiState(
     val editingId: String? = null,
     val step: Step = Step.Method,
     val history: List<Step> = emptyList(),
-    val lookingUp: Boolean = false,
     val found: CatalogProduct? = null,
     val notFound: Boolean = false,
     val kind: MedicationKind = MedicationKind.Drug,
@@ -101,9 +103,9 @@ class AddMedicationViewModel(
         lookupJob?.cancel()
         _state.update { s ->
             when {
-                s.hasData && s.history.lastOrNull() == Step.Method && s.step !in setOf(Step.Ean, Step.Recognizing, Step.NotFound, Step.LookupError) -> s.copy(discardDialog = true)
+                s.hasData && s.history.lastOrNull() == Step.Method && s.step !in scannerSteps -> s.copy(discardDialog = true)
                 s.history.isEmpty() -> s.copy(exit = Exit.Closed)
-                else -> s.copy(step = s.history.last(), history = s.history.dropLast(1), lookingUp = false)
+                else -> s.copy(step = s.history.last(), history = s.history.dropLast(1))
             }
         }
     }
@@ -123,19 +125,18 @@ class AddMedicationViewModel(
     }
 
     fun lookup(input: String) {
-        if (!isEanInput(input) || _state.value.lookingUp) return
+        if (!isEanInput(input) || _state.value.step == Step.Recognizing) return
         val ean = eanOf(input)
-        _state.update { it.copy(lookingUp = true, step = Step.Recognizing, ean = ean, history = it.history + it.step) }
+        _state.update { it.copy(step = Step.Recognizing, ean = ean, history = it.history + it.step) }
         lookupJob = viewModelScope.launch {
             val product = try {
                 catalog.findByEan(ean)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                _state.update { it.copy(lookingUp = false, step = Step.LookupError) }
+                _state.update { it.copy(step = Step.LookupError) }
                 return@launch
             }
-            _state.update { it.copy(lookingUp = false) }
             if (product != null) {
                 val unit = unitForForm(product.form)
                 _state.update {
@@ -149,12 +150,11 @@ class AddMedicationViewModel(
                         form = product.form ?: unit.label.lowercase(),
                         manufacturer = product.manufacturer.orEmpty(),
                         packageSize = product.packageSize.orEmpty(),
+                        step = Step.Found,
                     )
                 }
-                _state.update { it.copy(step = Step.Found) }
             } else {
-                _state.update { it.copy(found = null, notFound = true) }
-                _state.update { it.copy(step = Step.NotFound) }
+                _state.update { it.copy(found = null, notFound = true, step = Step.NotFound) }
             }
         }
     }
@@ -169,8 +169,6 @@ class AddMedicationViewModel(
             toDosage()
         }
     }
-
-    fun editFound() = go(Step.Details)
 
     fun updateDetails(
         name: String = _state.value.name,

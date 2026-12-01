@@ -48,7 +48,7 @@ class MotionTest {
             .forEach { assertSame(EnterTransition.None, it) }
         listOf(motion.fadeExit(), motion.revealExit(), motion.sharedAxisExit(true), motion.sharedAxisExit(false), motion.fadeThroughExit())
             .forEach { assertSame(ExitTransition.None, it) }
-        listOf(motion.sharedAxis(true), motion.sharedAxis(false), motion.fadeThrough(), motion.crossfade(), motion.crossfade(animateSize = false), motion.popIn())
+        listOf(motion.sharedAxis(true), motion.sharedAxis(false), motion.crossfade(), motion.crossfade(animateSize = false), motion.popIn())
             .forEach {
                 assertSame(EnterTransition.None, it.targetContentEnter)
                 assertSame(ExitTransition.None, it.initialContentExit)

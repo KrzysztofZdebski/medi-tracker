@@ -58,7 +58,7 @@ class ColorsTest {
     @Test fun historyStatusTextIsReadableOnCard() {
         for ((theme, scheme) in schemes()) {
             for (status in DoseStatus.entries) {
-                val ratio = contrast(statusTextColor(status, scheme), scheme.surface)
+                val ratio = contrast(statusTextColor(status, scheme, StatusColors.of(dark = theme == AppTheme.Dark, highContrast = false)), scheme.surface)
                 assertTrue("$theme $status: $ratio", ratio >= 4.5f)
             }
         }
@@ -149,7 +149,7 @@ class ColorsTest {
     @Test fun alertTextIsReadableInBothThemes() {
         for ((theme, scheme) in schemes()) {
             for (tone in AlertTone.entries) {
-                val c = alertColors(tone, scheme)
+                val c = alertColors(tone, scheme, StatusColors.of(dark = theme == AppTheme.Dark, highContrast = false))
                 assertTrue("$theme $tone: treść ${contrast(c.message, c.container)}", contrast(c.message, c.container) >= 4.5f)
                 assertTrue("$theme $tone: tytuł ${contrast(c.content, c.container)}", contrast(c.content, c.container) >= 4.5f)
             }

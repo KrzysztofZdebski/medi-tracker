@@ -29,7 +29,7 @@ Aplikacja łączy się z serwerem mediTracker (`BuildConfig.SERVER_URL`): API ko
 
 Dodawanie leku (skan i EAN, dodanie ręczne, znaleziony produkt, edycja danych, dawkowanie, wybór dni i godzin, daty, zapas, zapis i odrzucenie), edycja leku i harmonogramu, uzupełnienie zapasu, usuwanie (w szczegółach z potwierdzeniem, na liście przesunięciem lub zaznaczeniem, z „Cofnij”), przyjęcie/pominięcie/cofnięcie dawki, filtry historii i dolne zakładki mają podłączone operacje lub nawigację. Anulowanie skanera Google Play Services otwiera wpisywanie EAN.
 
-Puste funkcje pozostały wyłącznie w podglądach `@Preview` i jako settery pól tylko do odczytu, których wybór obsługuje odrębne `onClick`. Wymagane akcje kart leków/dawek i dzwonka nie mają już domyślnych pustych callbacków.
+Puste funkcje pozostały wyłącznie jako settery pól tylko do odczytu, których wybór obsługuje odrębne `onClick`. Wymagane akcje kart leków/dawek i dzwonka nie mają już domyślnych pustych callbacków.
 
 ## Adresy zewnętrzne
 

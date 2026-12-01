@@ -18,7 +18,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.core.AppContainer
 import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.data.account.AccountRepository
@@ -60,8 +59,7 @@ class AccountFlowApp : MediTrackerApp() {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = AccountFlowApp::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = AccountFlowApp::class)
 class AccountFlowsTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

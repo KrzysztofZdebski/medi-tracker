@@ -47,7 +47,6 @@ object MotionDuration {
 
 /** Krzywe Material 3 (emphasized / standard). */
 object MotionEasing {
-    val Standard: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val StandardDecelerate: Easing = CubicBezierEasing(0f, 0f, 0f, 1f)
     val StandardAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 1f, 1f)
     val Emphasized: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -90,7 +89,7 @@ class AppMotion(val reduced: Boolean) {
     /** `tween` z krzywą Material albo `snap()` przy ograniczonym ruchu. */
     fun <T> spec(
         durationMillis: Int = MotionDuration.Medium,
-        easing: Easing = MotionEasing.Standard,
+        easing: Easing = MotionEasing.Emphasized,
         delayMillis: Int = 0,
     ): FiniteAnimationSpec<T> = if (reduced) snap() else tween(durationMillis, delayMillis, easing)
 
@@ -136,9 +135,6 @@ class AppMotion(val reduced: Boolean) {
 
     fun fadeThroughExit(): ExitTransition =
         if (reduced) ExitTransition.None else fadeOut(spec(MotionDuration.Quick, MotionEasing.StandardAccelerate))
-
-    fun fadeThrough(): ContentTransform =
-        ContentTransform(fadeThroughEnter(), fadeThroughExit(), sizeTransform = sizeTransform(animate = false))
 
     /** Zwykłe przenikanie; `animateSize = false`, gdy rozmiar ma przeskoczyć (np. element listy z animateItem). */
     fun crossfade(animateSize: Boolean = true): ContentTransform =

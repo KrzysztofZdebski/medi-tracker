@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8 20 C5.7189 19.82593 3.7353 18.36984 2.88566 16.24574 C2.03602 14.12163 2.46822 11.69922 4 10 l6 -6 C12.29445 2.90419 15.03047 3.37361 16.82843 5.17157 C18.62639 6.96953 19.09581 9.70555 18 12 l-6 6 C10.97422 19.15723 9.54125 19.87371 8 20 Z m0 -12 l8 8" />
+</vector>
