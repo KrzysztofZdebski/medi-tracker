@@ -48,11 +48,7 @@ class HttpAccountApi(baseUrl: String, client: OkHttpClient) : AccountApi {
         val builder = Request.Builder().url(base + path)
         if (token != null) builder.header("Authorization", "Bearer $token")
         val rb = body?.toString()?.toRequestBody("application/json".toMediaType())
-        when (method) {
-            "GET" -> builder.get()
-            "DELETE" -> builder.method("DELETE", rb ?: ByteArray(0).toRequestBody())
-            else -> builder.method(method, rb ?: ByteArray(0).toRequestBody())
-        }
+        if (method == "GET") builder.get() else builder.method(method, rb ?: ByteArray(0).toRequestBody())
         val request = builder.build()
         repeat(if (retryOnIo) 2 else 1) {
             try {
@@ -73,13 +69,11 @@ class HttpAccountApi(baseUrl: String, client: OkHttpClient) : AccountApi {
             "unauthorized" -> ApiError.Unauthorized
             "invalid_token" -> ApiError.InvalidToken
             "invalid_recovery" -> ApiError.InvalidRecovery
+            // 409 z PUT /backup: inny telefon przejął konto albo zapisał pierwszy
+            "conflict" -> ApiError.Conflict
             "too_large" -> ApiError.TooLarge
             "rate_limited" -> ApiError.RateLimited
-            else -> when {
-                raw.code in 500..599 -> ApiError.Server
-                raw.code == 401 && raw.body.isBlank() -> ApiError.Unauthorized
-                else -> ApiError.Server
-            }
+            else -> if (raw.code == 401 && raw.body.isBlank()) ApiError.Unauthorized else ApiError.Server
         }
     }
 
@@ -89,12 +83,11 @@ class HttpAccountApi(baseUrl: String, client: OkHttpClient) : AccountApi {
         token: String? = null,
         body: JSONObject? = null,
         retryOnIo: Boolean = false,
-        handle: (Raw) -> ApiResult<T>? = { null },
         parse: (JSONObject) -> T,
     ): ApiResult<T> {
         val raw = exec(method, path, token, body, retryOnIo) ?: return ApiResult.Err(ApiError.Network)
         return try {
-            handle(raw) ?: if (raw.code in 200..299) {
+            if (raw.code in 200..299) {
                 ApiResult.Ok(parse(if (raw.body.isBlank()) JSONObject() else JSONObject(raw.body)))
             } else {
                 ApiResult.Err(errorOf(raw))
@@ -137,15 +130,7 @@ class HttpAccountApi(baseUrl: String, client: OkHttpClient) : AccountApi {
     override suspend fun login(email: String, authKey: ByteArray) = call(
         "POST", "/auth/login",
         body = JSONObject().put("email", email).put("auth_key", b64(authKey)),
-    ) {
-        LoginResult(
-            token = it.getString("token"),
-            userId = it.getString("user_id"),
-            slot1 = unb64(it.getString("slot1")),
-            epoch = it.getLong("epoch"),
-            backupVersion = it.longOrNull("backup_version"),
-        )
-    }
+    ) { LoginResult(it.getString("token"), it.getString("user_id"), unb64(it.getString("slot1")), it.getLong("epoch")) }
 
     override suspend fun logout(token: String) = callUnit("POST", "/auth/logout", token)
 
@@ -176,24 +161,14 @@ class HttpAccountApi(baseUrl: String, client: OkHttpClient) : AccountApi {
     override suspend fun getBackup(token: String) = call("GET", "/backup", token, retryOnIo = true) {
         val nonce = if (it.isNull("nonce")) null else unb64(it.getString("nonce"))
         val ct = if (it.isNull("ciphertext")) null else unb64(it.getString("ciphertext"))
-        RemoteBackup(
-            version = it.longOrNull("version"),
-            epoch = it.getLong("epoch"),
-            blob = if (nonce != null && ct != null) EncryptedBlob(nonce, ct) else null,
-        )
+        RemoteBackup(it.longOrNull("version"), if (nonce != null && ct != null) EncryptedBlob(nonce, ct) else null)
     }
 
-    override suspend fun putBackup(token: String, epoch: Long, baseVersion: Long?, blob: EncryptedBlob) = call<PutOutcome>(
+    override suspend fun putBackup(token: String, epoch: Long, baseVersion: Long?, blob: EncryptedBlob) = call(
         "PUT", "/backup", token,
         JSONObject().put("epoch", epoch).put("base_version", baseVersion ?: JSONObject.NULL)
             .put("nonce", b64(blob.nonce)).put("ciphertext", b64(blob.ciphertext)),
-        handle = { raw ->
-            if (raw.code == 409) {
-                val j = JSONObject(raw.body)
-                ApiResult.Ok(PutOutcome.Conflict(j.getLong("epoch"), j.longOrNull("version")))
-            } else null
-        },
-    ) { PutOutcome.Saved(it.getLong("version")) }
+    ) { it.getLong("version") }
 
     override suspend fun takeover(token: String) = call("POST", "/backup/takeover", token) {
         Pair(it.getLong("epoch"), it.longOrNull("version"))

@@ -20,8 +20,9 @@ import java.util.concurrent.TimeUnit
 class OpenFoodFactsClient(
     client: OkHttpClient,
     private val baseUrl: String = "https://world.openfoodfacts.org",
-    private val userAgent: String = "mediTracker/${BuildConfig.VERSION_NAME} (Android)",
 ) {
+    private val userAgent = "mediTracker/${BuildConfig.VERSION_NAME} (Android)"
+
     // limit czasu całego wywołania, razem z połączeniem i odczytem
     private val http = client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
 

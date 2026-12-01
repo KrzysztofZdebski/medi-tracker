@@ -1,11 +1,11 @@
 package pl.agh.meditracker.data.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import pl.agh.meditracker.data.user.SyncedSettings
 
@@ -59,61 +59,50 @@ class SettingsStore(context: Context) {
 
     val remindersFlow: Flow<Boolean> = state.map { it.remindersEnabled }.distinctUntilChanged()
 
-    // ustawienia objęte kopią zapasową; tylko realne zmiany motywu lub drzemki
-    val syncedChanges: Flow<SyncedSettings> =
-        state.map { SyncedSettings(it.theme, it.snoozeMinutes) }.distinctUntilChanged().drop(1)
-
-    // bez ruszania przypomnień
-    fun applySynced(s: SyncedSettings) {
-        prefs.edit().putString("theme", s.theme.name).putInt("snooze_minutes", s.snoozeMinutes).apply()
+    private fun edit(block: SharedPreferences.Editor.() -> Unit) {
+        prefs.edit().apply(block).apply()
         _state.value = read()
     }
 
-    fun resetSynced() = applySynced(SyncedSettings(AppTheme.System, 15))
+    private fun editCalendar(block: SharedPreferences.Editor.() -> Unit) {
+        prefs.edit().apply(block).apply()
+        _calendar.value = readCalendar()
+    }
+
+    // bez ruszania przypomnień
+    fun applySynced(s: SyncedSettings) = edit { putString("theme", s.theme.name).putInt("snooze_minutes", s.snoozeMinutes) }
+
+    fun resetSynced() = applySynced(SyncedSettings())
 
     var remindersEnabled: Boolean
         get() = state.value.remindersEnabled
-        set(value) {
-            prefs.edit().putBoolean("reminders_enabled", value).apply()
-            _state.value = read()
-        }
+        set(value) = edit { putBoolean("reminders_enabled", value) }
 
     var snoozeMinutes: Int
         get() = state.value.snoozeMinutes
         set(value) {
             require(value in snoozeOptions)
-            prefs.edit().putInt("snooze_minutes", value).apply()
-            _state.value = read()
+            edit { putInt("snooze_minutes", value) }
         }
 
     var theme: AppTheme
         get() = state.value.theme
-        set(value) {
-            prefs.edit().putString("theme", value.name).apply()
-            _state.value = read()
-        }
+        set(value) = edit { putString("theme", value.name) }
 
     var fontScale: Float?
         get() = state.value.fontScale
         set(value) {
             require(value == null || value in fontScaleOptions)
-            prefs.edit().apply { if (value == null) remove("font_scale") else putFloat("font_scale", value) }.apply()
-            _state.value = read()
+            edit { if (value == null) remove("font_scale") else putFloat("font_scale", value) }
         }
 
     var highContrast: Boolean
         get() = state.value.highContrast
-        set(value) {
-            prefs.edit().putBoolean("high_contrast", value).apply()
-            _state.value = read()
-        }
+        set(value) = edit { putBoolean("high_contrast", value) }
 
     var reduceMotion: Boolean
         get() = state.value.reduceMotion
-        set(value) {
-            prefs.edit().putBoolean("reduce_motion", value).apply()
-            _state.value = read()
-        }
+        set(value) = edit { putBoolean("reduce_motion", value) }
 
     // request code-y ustawionych alarmów; AlarmManager nie pozwala ich wylistować, a trzeba je umieć anulować
     var scheduledAlarms: Set<String>
@@ -122,22 +111,15 @@ class SettingsStore(context: Context) {
 
     var calendarEnabled: Boolean
         get() = calendar.value.enabled
-        set(value) {
-            prefs.edit().putBoolean("calendar_enabled", value).apply()
-            _calendar.value = readCalendar()
-        }
+        set(value) = editCalendar { putBoolean("calendar_enabled", value) }
 
     var calendarId: Long?
         get() = calendar.value.calendarId
-        set(value) {
-            prefs.edit().apply { if (value == null) remove("calendar_id") else putLong("calendar_id", value) }.apply()
-            _calendar.value = readCalendar()
-        }
+        set(value) = editCalendar { if (value == null) remove("calendar_id") else putLong("calendar_id", value) }
 
     fun setShownInCalendar(medicationId: String, shown: Boolean) {
         val excluded = calendar.value.excluded.let { if (shown) it - medicationId else it + medicationId }
-        prefs.edit().putStringSet("calendar_excluded", excluded).apply()
-        _calendar.value = readCalendar()
+        editCalendar { putStringSet("calendar_excluded", excluded) }
     }
 
     // mapowanie dodanych wydarzeń (JSON z CalendarSync); bez niego nie dałoby się ich później zmienić ani usunąć

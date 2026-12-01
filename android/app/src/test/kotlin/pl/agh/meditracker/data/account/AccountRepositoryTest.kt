@@ -26,17 +26,12 @@ import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.data.account.crypto.KdfParams
 import pl.agh.meditracker.data.account.crypto.RecoveryCode
 
-private const val PASSWORD = "dobre-haslo-123"
 private const val EMAIL = "anna@x.pl"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class AccountRepositoryTest {
-    // małe parametry Argon2, żeby testy były szybkie; produkcyjne granice R14 tylko tam, gdzie je sprawdzamy
-    private val fast = KdfParams(m = 1024, t = 1, p = 1)
-    private val testBounds = KdfBounds(m = 8..1048576, t = 1..10, p = 1..4)
-
     private val context = RuntimeEnvironment.getApplication() as Context
     private val api = FakeAccountApi()
     private val box = PlainSecretBox()
@@ -45,21 +40,13 @@ class AccountRepositoryTest {
     // drugi telefon: osobny plik konta
     private val otherStore = AccountStore(context.getSharedPreferences("other", Context.MODE_PRIVATE), box)
 
-    private fun TestScope.repo(s: AccountStore = store, bounds: KdfBounds = testBounds) =
-        AccountRepository(api, s, StandardTestDispatcher(testScheduler), kdf = fast, kdfBounds = bounds)
-
-    private fun pw(s: String = PASSWORD) = s.toCharArray()
+    private fun TestScope.repo(s: AccountStore = store, bounds: KdfBounds = TEST_KDF_BOUNDS) =
+        AccountRepository(api, s, StandardTestDispatcher(testScheduler), kdf = FAST_KDF, kdfBounds = bounds)
 
     private fun ok(value: Any? = Unit) = ApiResult.Ok(value)
     private fun err(e: ApiError) = ApiResult.Err(e)
 
-    private suspend fun AccountRepository.registered(email: String = EMAIL, password: String = PASSWORD): RecoveryCode {
-        assertEquals(ok(), register(email, pw(password)))
-        assertEquals(ok(), verify(api.verifyCode(email.trim().lowercase())!!))
-        val code = (state.value as AccountState.ShowRecoveryCode).code
-        acknowledgeRecoveryCode()
-        return code
-    }
+    private suspend fun AccountRepository.registered(email: String = EMAIL, password: String = TEST_PASSWORD) = registered(api, email, password)
 
     @Test
     fun registerVerifyShowsRecoveryCodeThenLoggedIn() = runTest {
@@ -115,8 +102,8 @@ class AccountRepositoryTest {
         assertEquals(EMAIL, store.email)
 
         val other = repo(otherStore)
-        assertEquals(ok(LoginNext.Ready(null)), other.login(EMAIL, pw()))
-        assertEquals(ok(LoginNext.Ready(null)), repo(otherStore).login("  ANNA@x.PL ", pw()))
+        assertEquals(ok(), other.login(EMAIL, pw()))
+        assertEquals(ok(), repo(otherStore).login("  ANNA@x.PL ", pw()))
     }
 
     @Test
@@ -126,7 +113,7 @@ class AccountRepositoryTest {
         val dek = first.session()!!.dek
 
         val second = repo(otherStore)
-        assertEquals(ok(LoginNext.Ready(null)), second.login(EMAIL, pw()))
+        assertEquals(ok(), second.login(EMAIL, pw()))
         assertArrayEquals(dek, second.session()!!.dek)
     }
 
@@ -136,7 +123,7 @@ class AccountRepositoryTest {
         api.account(EMAIL).version = 7
         val repo = repo(otherStore)
 
-        assertEquals(ok(LoginNext.Ready(7L)), repo.login(EMAIL, pw()))
+        assertEquals(ok(), repo.login(EMAIL, pw()))
         val userId = api.account(EMAIL).userId
         assertEquals(AccountState.LoggedIn(EMAIL, userId), repo.state.value)
         assertEquals(1L, otherStore.epoch)
@@ -154,7 +141,7 @@ class AccountRepositoryTest {
         api.account(EMAIL).version = 9 // inny telefon zapisał w międzyczasie
         repo.onUnauthorized(store.token!!)
 
-        assertEquals(ok(LoginNext.Ready(9L)), repo.login(EMAIL, pw()))
+        assertEquals(ok(), repo.login(EMAIL, pw()))
         assertEquals("następny PUT dostanie 409 zamiast nadpisać cudzą kopię", 4L, store.backupVersion)
 
         // po zalogowaniu na inne konto stara wersja nie ma znaczenia
@@ -174,7 +161,7 @@ class AccountRepositoryTest {
         val ola = api.account("ola@x.pl").userId
 
         // inne konto na tym samym telefonie: dane wciąż należą do Anny, decyzja przywróć/zachowaj czeka
-        assertEquals(ok(LoginNext.Ready(null)), repo.login("ola@x.pl", pw()))
+        assertEquals(ok(), repo.login("ola@x.pl", pw()))
         assertEquals(anna, store.dataOwnerUserId)
         assertTrue(repo.decisionPending)
         assertTrue("przeżywa restart", repo().decisionPending)
@@ -213,7 +200,7 @@ class AccountRepositoryTest {
         repo().registered()
         val repo = repo(otherStore)
         repo.register("inny@x.pl", pw())
-        assertEquals(ok(LoginNext.Ready(null)), repo.login(EMAIL, pw()))
+        assertEquals(ok(), repo.login(EMAIL, pw()))
         assertNull(otherStore.pending)
         assertTrue(repo(otherStore).state.value is AccountState.LoggedIn)
     }
@@ -339,7 +326,7 @@ class AccountRepositoryTest {
 
         val other = repo(otherStore)
         assertEquals(err(ApiError.InvalidCredentials), other.login(EMAIL, pw()))
-        assertEquals(ok(LoginNext.Ready(null)), other.login(EMAIL, pw("nowe-haslo-456")))
+        assertEquals(ok(), other.login(EMAIL, pw("nowe-haslo-456")))
         assertArrayEquals(dek, other.session()!!.dek)
     }
 
@@ -364,7 +351,7 @@ class AccountRepositoryTest {
         assertEquals("reset unieważnia wszystkie sesje", 0, api.sessionCount(EMAIL))
 
         assertEquals(err(ApiError.InvalidCredentials), repo.login(EMAIL, pw()))
-        assertEquals(ok(LoginNext.Ready(null)), repo.login(EMAIL, pw("nowe-haslo-456")))
+        assertEquals(ok(), repo.login(EMAIL, pw("nowe-haslo-456")))
         assertArrayEquals(dek, repo.session()!!.dek)
     }
 
@@ -414,7 +401,7 @@ class AccountRepositoryTest {
         assertNull(api.account(EMAIL).blob)
         assertEquals(3L, api.account(EMAIL).version)
 
-        assertEquals(ok(LoginNext.Ready(3L)), repo.login(EMAIL, pw("nowe-haslo-456")))
+        assertEquals(ok(), repo.login(EMAIL, pw("nowe-haslo-456")))
         assertFalse(oldDek.contentEquals(repo.session()!!.dek))
         val newDek = repo.session()!!.dek
 
@@ -454,7 +441,7 @@ class AccountRepositoryTest {
         assertTrue("niewysłane zmiany zostają", store.dirty)
         assertEquals(AccountState.SessionExpired(EMAIL), repo().state.value)
 
-        assertEquals(ok(LoginNext.Ready(null)), repo.login(EMAIL, pw()))
+        assertEquals(ok(), repo.login(EMAIL, pw()))
         assertEquals(AccountState.LoggedIn(EMAIL, userId), repo.state.value)
         assertArrayEquals(dek, repo.session()!!.dek)
         assertFalse("to samo konto: zwykła synchronizacja", repo.decisionPending)

@@ -1,6 +1,5 @@
 package pl.agh.meditracker.feature
 
-import pl.agh.meditracker.data.user.useDirectRoomExecutors
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,25 +12,19 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import pl.agh.meditracker.core.AppContainer
-import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.model.*
+import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.ui.navigation.AppNavHost
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
 import java.time.*
 
-// Real repositories and navigation; no network sync or background alarm observer in UI tests.
-class NavigationTestApp : MediTrackerApp() {
-    override fun onCreate() { useDirectRoomExecutors(); container = AppContainer(this) }
-}
-
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = NavigationTestApp::class)
+@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = TestApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NavigationActionsTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val app get() = RuntimeEnvironment.getApplication() as NavigationTestApp
+    private val app get() = RuntimeEnvironment.getApplication() as TestApp
 
     private fun addMedication(status: DoseStatus = DoseStatus.Pending) {
         val time = LocalTime.of(8, 0)

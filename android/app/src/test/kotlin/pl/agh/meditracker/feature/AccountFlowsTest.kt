@@ -24,14 +24,18 @@ import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.data.account.AccountRepository
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.data.account.AccountStore
-import pl.agh.meditracker.data.account.AfterLogin
+import pl.agh.meditracker.data.account.FAST_KDF
 import pl.agh.meditracker.data.account.FakeAccountApi
-import pl.agh.meditracker.data.account.KdfBounds
+import pl.agh.meditracker.data.account.NeedsChoice
 import pl.agh.meditracker.data.account.SyncStatus
 import pl.agh.meditracker.data.account.PlainSecretBox
+import pl.agh.meditracker.data.account.TEST_KDF_BOUNDS
+import pl.agh.meditracker.data.account.TEST_PASSWORD
+import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.data.account.crypto.EncryptedBlob
-import pl.agh.meditracker.data.account.crypto.KdfParams
+import pl.agh.meditracker.data.account.pw
+import pl.agh.meditracker.data.account.registered
 import pl.agh.meditracker.feature.account.AuthViewModel
 import pl.agh.meditracker.feature.account.AuthError
 import pl.agh.meditracker.feature.account.RestoreChoiceHost
@@ -45,17 +49,14 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
-private val FAST = KdfParams(m = 1024, t = 1, p = 1)
-private val BOUNDS = KdfBounds(m = 8..1048576, t = 1..10, p = 1..4)
 private const val ANNA = "anna@x.pl"
 private const val OLA = "ola@x.pl"
-private const val PASSWORD = "dobre-haslo-123"
 
 // prawdziwy kontener z serwerem w pamięci i Argon2 w miniaturze
 class AccountFlowApp : MediTrackerApp() {
     val api = FakeAccountApi()
     val box = PlainSecretBox()
-    override fun onCreate() { useDirectRoomExecutors(); container = AppContainer(this, api, box, FAST, BOUNDS) }
+    override fun onCreate() { useDirectRoomExecutors(); container = AppContainer(this, api, box, FAST_KDF, TEST_KDF_BOUNDS) }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -67,13 +68,7 @@ class AccountFlowsTest {
     private val app get() = RuntimeEnvironment.getApplication() as AccountFlowApp
     private val account get() = app.container.account
 
-    private fun pw() = PASSWORD.toCharArray()
-
-    private suspend fun AccountRepository.registered(email: String) {
-        assertTrue(register(email, pw()) is ApiResult.Ok)
-        assertTrue(verify(app.api.verifyCode(email)!!) is ApiResult.Ok)
-        acknowledgeRecoveryCode()
-    }
+    private suspend fun AccountRepository.registered(email: String) = registered(app.api, email)
 
     // operacje ViewModelu biegną na Main i Default; czekamy, aż skończy
     private fun settle(vm: AuthViewModel) {
@@ -117,8 +112,8 @@ class AccountFlowsTest {
         compose.onNodeWithText("Utwórz konto").performClick()
         val fields = compose.onAllNodes(hasSetTextAction())
         fields[0].performTextInput(ANNA)
-        fields[1].performTextInput(PASSWORD)
-        fields[2].performTextInput(PASSWORD)
+        fields[1].performTextInput(TEST_PASSWORD)
+        fields[2].performTextInput(TEST_PASSWORD)
         compose.onNode(hasText("Utwórz konto") and hasClickAction()).performScrollTo().performClick()
         waitForText("Sprawdź swoją skrzynkę")
         compose.onAllNodes(hasSetTextAction())[0].performTextInput(app.api.verifyCode(ANNA)!!)
@@ -134,8 +129,8 @@ class AccountFlowsTest {
 
     @Test fun restoreChoiceCanBePostponed() {
         val context = RuntimeEnvironment.getApplication() as Context
-        val other = AccountRepository(app.api, AccountStore(context.getSharedPreferences("other", Context.MODE_PRIVATE), app.box), kdf = FAST, kdfBounds = BOUNDS)
-        val choice = runBlocking {
+        val other = AccountRepository(app.api, AccountStore(context.getSharedPreferences("other", Context.MODE_PRIVATE), app.box), kdf = FAST_KDF, kdfBounds = TEST_KDF_BOUNDS)
+        val error = runBlocking {
             account.registered(ANNA)
             app.container.medications.add(
                 Medication(
@@ -151,7 +146,8 @@ class AccountFlowsTest {
             app.api.calls.clear()
             app.container.backup.afterLogin()
         }
-        assertTrue(choice is AfterLogin.NeedsChoice)
+        assertEquals(null, error)
+        assertEquals(NeedsChoice(fromOtherAccount = true, accountHasBackup = false), app.container.backup.pendingChoice.value)
 
         compose.setContent { MediTrackerTheme { RestoreChoiceHost() } }
         compose.onNodeWithText("Zacznij z pustym kontem").assertIsDisplayed()
@@ -167,7 +163,7 @@ class AccountFlowsTest {
 
     @Test fun reopenRetriesDecisionWhenNoPendingChoice() {
         val context = RuntimeEnvironment.getApplication() as Context
-        val other = AccountRepository(app.api, AccountStore(context.getSharedPreferences("other", Context.MODE_PRIVATE), app.box), kdf = FAST, kdfBounds = BOUNDS)
+        val other = AccountRepository(app.api, AccountStore(context.getSharedPreferences("other", Context.MODE_PRIVATE), app.box), kdf = FAST_KDF, kdfBounds = TEST_KDF_BOUNDS)
         runBlocking {
             account.registered(ANNA)
             app.container.medications.add(
@@ -182,7 +178,7 @@ class AccountFlowsTest {
             account.login(OLA, pw())
             // decyzja nie dochodzi do skutku (brak sieci): decisionPending bez pendingChoice
             app.api.offline = true
-            assertTrue(app.container.backup.afterLogin() is AfterLogin.Failed)
+            assertEquals(ApiError.Network, app.container.backup.afterLogin())
             app.api.offline = false
         }
         assertTrue(account.decisionPending)

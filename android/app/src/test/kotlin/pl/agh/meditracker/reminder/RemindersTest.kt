@@ -2,22 +2,15 @@ package pl.agh.meditracker.reminder
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.agh.meditracker.metformin
 import pl.agh.meditracker.model.Dose
 import pl.agh.meditracker.model.DoseStatus
-import pl.agh.meditracker.model.DoseUnit
-import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
 class RemindersTest {
     private val date = LocalDate.of(2026, 11, 6)
-    private val medication = Medication(
-        id = "m", name = "Metformina", strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-        schedule = Schedule(2, DayOfWeek.entries.toSet(), listOf(LocalTime.of(8, 0)), date),
-        stock = 30, refillThreshold = 5,
-    )
+    private val medication = metformin(date, listOf(LocalTime.of(8, 0)), doseQty = 2, id = "m")
 
     private fun dose(time: String, status: DoseStatus, snoozedUntil: String? = null) =
         Dose(medication, date, LocalTime.parse(time), status, snoozedUntil?.let(LocalTime::parse))

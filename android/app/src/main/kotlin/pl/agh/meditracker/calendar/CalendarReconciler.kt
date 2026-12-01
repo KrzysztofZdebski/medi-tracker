@@ -33,11 +33,7 @@ class CalendarReconciler(private val gateway: CalendarGateway, initial: Calendar
             // lek usunięty lub ukryty: znika cały; usunięta godzina leku: kończy się teraz
             if (entry.medicationId in wantedMeds) endAt(key, entry, nowMillis) else deleteEntry(key, entry)
         }
-        for (past in state.past) {
-            if (past.medicationId in wantedMeds) continue
-            gateway.delete(past.eventId)
-            state = state.copy(past = state.past - past)
-        }
+        for (past in state.past) if (past.medicationId !in wantedMeds) deletePast(past)
 
         for (spec in desired) {
             val entry = state.events[spec.key]
@@ -76,10 +72,7 @@ class CalendarReconciler(private val gateway: CalendarGateway, initial: Calendar
     // usuwa wszystko, co aplikacja dodała do kalendarza
     fun removeAll() {
         for ((key, entry) in state.events) deleteEntry(key, entry)
-        for (past in state.past) {
-            gateway.delete(past.eventId)
-            state = state.copy(past = state.past - past)
-        }
+        state.past.forEach(::deletePast)
         state = CalendarSyncState()
     }
 
@@ -103,6 +96,11 @@ class CalendarReconciler(private val gateway: CalendarGateway, initial: Calendar
     private fun deleteEntry(key: String, entry: CalendarEntry) {
         gateway.delete(entry.eventId)
         dropEntry(key)
+    }
+
+    private fun deletePast(past: PastEvent) {
+        gateway.delete(past.eventId)
+        state = state.copy(past = state.past - past)
     }
 
     private fun dropEntry(key: String) {

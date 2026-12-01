@@ -14,7 +14,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import pl.agh.meditracker.data.account.AfterLogin
+import pl.agh.meditracker.data.account.NeedsChoice
+import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.crypto.RecoveryCode
 import pl.agh.meditracker.feature.account.*
@@ -24,7 +25,7 @@ import pl.agh.meditracker.ui.theme.MediTrackerTheme
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = NavigationTestApp::class)
+@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = TestApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AccountScreensTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
@@ -259,7 +260,7 @@ class AccountScreensTest {
 
     @Test fun restoreChoiceSheetDefaultsToRestoreForOtherAccount() {
         val choices = mutableListOf<Boolean>()
-        show { RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = true), false, null, {}) { choices += it } }
+        show { RestoreChoiceSheet(NeedsChoice(fromOtherAccount = true), false, null, {}) { choices += it } }
         compose.onNodeWithText("innego konta", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Zachowaj dane z tego telefonu").assertIsDisplayed()
         // domyślny (główny, wyższy) przycisk to „przywróć”
@@ -273,7 +274,7 @@ class AccountScreensTest {
 
     @Test fun restoreChoiceSheetWordingWithoutBackup() {
         val choices = mutableListOf<Boolean>()
-        show { RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), false, null, {}) { choices += it } }
+        show { RestoreChoiceSheet(NeedsChoice(fromOtherAccount = true, accountHasBackup = false), false, null, {}) { choices += it } }
         compose.onNodeWithText("Zacznij z pustym kontem").assertIsDisplayed()
         compose.onNodeWithText("Przenieś dane z tego telefonu na konto").assertIsDisplayed()
         compose.onNodeWithText("Przywróć dane z konta").assertDoesNotExist()
@@ -284,7 +285,7 @@ class AccountScreensTest {
     }
 
     @Test fun restoreChoiceSheetShowsErrorAndStaysOpen() {
-        show { RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = false), false, ApiError.UnreadableBackup, {}) {} }
+        show { RestoreChoiceSheet(NeedsChoice(fromOtherAccount = false), false, ApiError.UnreadableBackup, {}) {} }
         compose.onNodeWithText("Nie udało się odczytać kopii z konta. Dane na telefonie pozostały bez zmian.").assertIsDisplayed()
         compose.onNodeWithText("Przywróć dane z konta").assertIsDisplayed()
         screenshot("account-restore-choice-error")

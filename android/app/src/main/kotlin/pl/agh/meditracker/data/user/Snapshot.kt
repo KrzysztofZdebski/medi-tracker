@@ -4,14 +4,10 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import pl.agh.meditracker.data.settings.AppTheme
-import pl.agh.meditracker.model.DoseStatus
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.MedicationKind
 import java.io.ByteArrayOutputStream
-import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -27,16 +23,14 @@ data class Snapshot(
     val settings: SyncedSettings,
 )
 
-class UnsupportedSnapshotException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
-// gzip(JSON {format, exportedAt, medications, schedules, doseLogs, history, settings}); klucze = nazwy kolumn Room.
+// gzip(JSON {format, medications, schedules, doseLogs, history, settings}); klucze = nazwy kolumn Room.
+// Starsze kopie mają jeszcze klucz exportedAt, którego nikt nie czyta.
 object SnapshotCodec {
     const val FORMAT = 1
 
-    fun encode(s: Snapshot, exportedAt: Instant): ByteArray {
+    fun encode(s: Snapshot): ByteArray {
         val json = JSONObject()
             .put("format", FORMAT)
-            .put("exportedAt", exportedAt.toString())
             .put("medications", JSONArray(s.medications.map { medication(it) }))
             .put("schedules", JSONArray(s.schedules.map { schedule(it) }))
             .put("doseLogs", JSONArray(s.doseLogs.map { doseLog(it) }))
@@ -47,42 +41,29 @@ object SnapshotCodec {
         return out.toByteArray()
     }
 
-    // Każdy błąd (nie-gzip, zły JSON, brak kluczy, zły format) kończy się UnsupportedSnapshotException, zanim cokolwiek trafi do bazy.
-    fun decode(bytes: ByteArray): Snapshot = try {
+    // Każdy błąd (nie-gzip, zły JSON, brak kluczy, zły format, wartość nie do odczytania) kończy się wyjątkiem,
+    // zanim cokolwiek trafi do bazy.
+    fun decode(bytes: ByteArray): Snapshot {
         val text = GZIPInputStream(bytes.inputStream()).use { String(it.readBytes(), Charsets.UTF_8) }
         val json = JSONObject(text)
         val format = json.getInt("format")
-        if (format != FORMAT) throw UnsupportedSnapshotException("Nieznany format kopii: $format")
+        require(format == FORMAT) { "Nieznany format kopii: $format" }
         val settings = json.getJSONObject("settings")
-        Snapshot(
+        return Snapshot(
             medications = json.getJSONArray("medications").objects().map { medication(it) },
             schedules = json.getJSONArray("schedules").objects().map { schedule(it) },
             doseLogs = json.getJSONArray("doseLogs").objects().map { doseLog(it) },
             history = json.getJSONArray("history").objects().map { history(it) },
             settings = SyncedSettings(AppTheme.valueOf(settings.getString("theme")), settings.getInt("snoozeMinutes")),
         ).also(::validate)
-    } catch (e: UnsupportedSnapshotException) {
-        throw e
-    } catch (e: Exception) {
-        throw UnsupportedSnapshotException("Nie można odczytać kopii", e)
     }
 
     // wartości, których load() nie umiałby potem sparsować, wychodzą tu, a nie po podmianie danych
     private fun validate(s: Snapshot) {
-        fun schedule(c: ScheduleColumns) {
-            LocalDate.parse(c.startDate)
-            c.endDate?.let(LocalDate::parse)
-            c.times.split(",").filter { it.isNotEmpty() }.forEach(LocalTime::parse)
-        }
+        // to samo mapowanie, którym load() czyta bazę: harmonogramy, dziennik dawek i historia
+        storedState(s.medications, s.schedules, s.doseLogs, s.history)
+        // load() pomija leki zarchiwizowane i bez harmonogramu, a w kopii one też mają być poprawne
         s.medications.forEach { DoseUnit.valueOf(it.medication.unit); MedicationKind.valueOf(it.medication.kind); it.archivedAt?.let(LocalDateTime::parse) }
-        s.schedules.forEach { it.validFrom?.let(LocalDateTime::parse); schedule(it.schedule) }
-        s.doseLogs.forEach {
-            LocalDate.parse(it.date); LocalTime.parse(it.time); DoseStatus.valueOf(it.status); it.snoozedUntil?.let(LocalTime::parse)
-        }
-        s.history.forEach {
-            DoseUnit.valueOf(it.medication.unit); MedicationKind.valueOf(it.medication.kind); schedule(it.schedule)
-            LocalDate.parse(it.date); LocalTime.parse(it.time); DoseStatus.valueOf(it.status); LocalDateTime.parse(it.recordedAt)
-        }
     }
 
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }

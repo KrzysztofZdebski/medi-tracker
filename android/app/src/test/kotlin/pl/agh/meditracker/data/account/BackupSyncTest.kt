@@ -33,14 +33,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
-import pl.agh.meditracker.data.account.api.PutOutcome
 import pl.agh.meditracker.data.account.crypto.EncryptedBlob
-import pl.agh.meditracker.data.account.crypto.KdfParams
 import pl.agh.meditracker.data.account.crypto.blobAad
 import pl.agh.meditracker.data.account.crypto.decryptBlob
 import pl.agh.meditracker.data.account.crypto.encryptBlob
 import pl.agh.meditracker.data.repository.MedicationRepository
-import pl.agh.meditracker.data.repository.MedicationStore
 import pl.agh.meditracker.data.settings.AppTheme
 import pl.agh.meditracker.data.settings.SettingsStore
 import pl.agh.meditracker.data.user.RoomMedicationStore
@@ -48,17 +45,12 @@ import pl.agh.meditracker.data.user.Snapshot
 import pl.agh.meditracker.data.user.SnapshotCodec
 import pl.agh.meditracker.data.user.SyncedSettings
 import pl.agh.meditracker.data.user.UserDatabase
-import pl.agh.meditracker.model.DoseUnit
-import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
+import pl.agh.meditracker.metformin
 import java.time.Clock
-import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-private const val PASSWORD = "dobre-haslo-123"
 private const val EMAIL = "anna@x.pl"
 private const val OLA = "ola@x.pl"
 
@@ -66,9 +58,6 @@ private const val OLA = "ola@x.pl"
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class BackupSyncTest {
-    private val fast = KdfParams(m = 1024, t = 1, p = 1)
-    private val testBounds = KdfBounds(m = 8..1048576, t = 1..10, p = 1..4)
-
     // jeden zegar wirtualny dla synchronizacji, kolejki zapisów repozytorium i Argon2
     private val scheduler = TestCoroutineScheduler()
     private val dispatcher = StandardTestDispatcher(scheduler)
@@ -99,24 +88,21 @@ class BackupSyncTest {
     }
 
     private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-    private fun accountRepo(s: AccountStore) = AccountRepository(api, s, dispatcher, kdf = fast, kdfBounds = testBounds)
+    private fun accountRepo(s: AccountStore) = AccountRepository(api, s, dispatcher, kdf = FAST_KDF, kdfBounds = TEST_KDF_BOUNDS)
     private fun test(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
-    private fun pw() = PASSWORD.toCharArray()
 
     private fun TestScope.sync(scope: CoroutineScope = backgroundScope, acc: AccountRepository = account) =
         BackupSync(repo, settings, acc, accountStore, api, scope, clock).also { it.start() }
 
-    private suspend fun AccountRepository.registered(email: String = EMAIL) {
-        assertEquals(ApiResult.Ok(Unit), register(email, pw()))
-        assertEquals(ApiResult.Ok(Unit), verify(api.verifyCode(email)!!))
-        acknowledgeRecoveryCode()
+    private suspend fun AccountRepository.registered(email: String = EMAIL) = registered(api, email)
+
+    // ten telefon: nowe konto z pierwszą kopią już na serwerze
+    private suspend fun TestScope.registeredSync(): BackupSync {
+        account.registered()
+        return sync().also { runCurrent() }
     }
 
-    private fun med(name: String) = Medication(
-        name = name, strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-        schedule = Schedule(1, DayOfWeek.entries.toSet(), listOf(LocalTime.of(8, 0)), today),
-        stock = 30, refillThreshold = 5,
-    )
+    private fun med(name: String) = metformin(today, listOf(LocalTime.of(8, 0)), name = name)
 
     private fun puts() = api.calls.count { it == "putBackup" }
     private fun localMeds() = repo.medications.value.map { it.name }.toSet()
@@ -139,19 +125,17 @@ class BackupSyncTest {
         names.forEach { otherRepo.add(med(it)) }
         val s = other.session()!!
         val snapshot = otherRepo.dumpSnapshot(synced)
-        val blob = encryptBlob(s.dek, SnapshotCodec.encode(snapshot, Instant.EPOCH), blobAad(s.userId))
+        val blob = encryptBlob(s.dek, SnapshotCodec.encode(snapshot), blobAad(s.userId))
         val email = otherStore.email!!
         val result = api.putBackup(s.token, s.epoch, api.account(email).version, blob)
-        assertTrue("$result", (result as ApiResult.Ok).value is PutOutcome.Saved)
+        assertTrue("$result", result is ApiResult.Ok)
     }
 
     // --- automatyczna kopia ---
 
     @Test
     fun registrationUploadsFirstBackup() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
 
         assertEquals("pierwsza kopia po rejestracji (R6)", 1, puts())
         assertEquals(1L, api.account(EMAIL).version)
@@ -164,9 +148,7 @@ class BackupSyncTest {
 
     @Test
     fun changeTriggersUploadAfterDebounce() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
 
         repo.add(med("Metformina"))
         advanceTimeBy(3_000); runCurrent()
@@ -184,9 +166,7 @@ class BackupSyncTest {
 
     @Test
     fun syncedSettingChangeTriggersUpload() = test {
-        account.registered()
-        sync()
-        runCurrent()
+        registeredSync()
 
         settings.theme = AppTheme.Dark
         settings.remindersEnabled = true // nie jedzie z kopią
@@ -195,15 +175,16 @@ class BackupSyncTest {
         assertEquals(2, puts())
         assertEquals(SyncedSettings(AppTheme.Dark, 15), serverSnapshot().settings)
         settings.remindersEnabled = false
+        settings.fontScale = 2f
+        settings.highContrast = true
+        settings.reduceMotion = true
         advanceTimeBy(60_000); runCurrent()
-        assertEquals("przypomnienia są lokalne", 2, puts())
+        assertEquals("przypomnienia i dostępność są lokalne", 2, puts())
     }
 
     @Test
     fun networkFailureKeepsDirtyAndRetries() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
 
         api.offline = true
         repo.add(med("Metformina"))
@@ -228,9 +209,7 @@ class BackupSyncTest {
 
     @Test
     fun backoffDoublesUpToFiveMinutes() = test {
-        account.registered()
-        sync()
-        runCurrent()
+        registeredSync()
         val times = mutableListOf<Long>()
         api.beforeCall = { if (it == "putBackup") times += currentTime }
         api.offline = true
@@ -245,9 +224,7 @@ class BackupSyncTest {
 
     @Test
     fun newChangeCancelsBackoffAndDebouncesAgain() = test {
-        account.registered()
-        sync()
-        runCurrent()
+        registeredSync()
         api.offline = true
         repo.add(med("Metformina"))
         advanceTimeBy(5_000); runCurrent()
@@ -303,9 +280,7 @@ class BackupSyncTest {
 
     @Test
     fun expiredSessionMovesToSessionExpiredAndKeepsData() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
 
         api.revokeAllSessions()
         repo.add(med("Metformina"))
@@ -324,9 +299,7 @@ class BackupSyncTest {
 
     @Test
     fun reloginToSameAccountContinuesSync() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         api.revokeAllSessions()
         repo.add(med("Metformina"))
         advanceTimeBy(5_000); runCurrent()
@@ -338,7 +311,7 @@ class BackupSyncTest {
         assertFalse(accountStore.dirty)
 
         val before = puts()
-        assertEquals(AfterLogin.Uploaded, sync.afterLogin())
+        assertNull(sync.afterLogin())
         assertNull(sync.pendingChoice.value)
         assertEquals("nic nowego do wysłania", before, puts())
         assertEquals(setOf("Metformina"), localMeds())
@@ -346,9 +319,7 @@ class BackupSyncTest {
 
     @Test
     fun otherPhoneLoginCausesConflict() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
 
         assertTrue(other.login(EMAIL, pw()) is ApiResult.Ok) // podbija epoch
         repo.add(med("Metformina"))
@@ -418,7 +389,7 @@ class BackupSyncTest {
         // drugi telefon dostaje teraz konflikt
         val s = other.session()!!
         val stale = api.putBackup(s.token, s.epoch, api.account(EMAIL).version, EncryptedBlob(ByteArray(12), ByteArray(32)))
-        assertTrue((stale as ApiResult.Ok).value is PutOutcome.Conflict)
+        assertEquals(ApiResult.Err(ApiError.Conflict), stale)
     }
 
     // --- decyzja po logowaniu ---
@@ -431,7 +402,7 @@ class BackupSyncTest {
         val before = puts()
 
         assertTrue(account.login(EMAIL, pw()) is ApiResult.Ok)
-        assertEquals(AfterLogin.Restored, sync.afterLogin())
+        assertNull(sync.afterLogin())
         runCurrent()
 
         assertEquals(setOf("Ibuprom"), localMeds())
@@ -454,7 +425,8 @@ class BackupSyncTest {
         val before = puts()
 
         account.login(EMAIL, pw())
-        assertEquals(AfterLogin.Restored, sync.afterLogin())
+        assertNull(sync.afterLogin())
+        assertEquals(setOf("Ibuprom"), localMeds())
         advanceTimeBy(30 * 60_000L); runCurrent()
 
         assertEquals(SyncedSettings(AppTheme.Light, 60), SyncedSettings(settings.theme, settings.snoozeMinutes))
@@ -479,8 +451,8 @@ class BackupSyncTest {
         val before = puts()
 
         account.login(EMAIL, pw())
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = false), sync.afterLogin())
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
+        assertNull(sync.afterLogin())
+        assertEquals(NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
         assertTrue(account.decisionPending)
 
         repo.add(med("Apap"))
@@ -517,14 +489,15 @@ class BackupSyncTest {
         val first = sync(firstRun)
         repo.add(med("Metformina"))
         account.login(EMAIL, pw())
-        assertTrue(first.afterLogin() is AfterLogin.NeedsChoice)
+        assertNull(first.afterLogin())
+        assertEquals(NeedsChoice(fromOtherAccount = false), first.pendingChoice.value)
         firstRun.cancel() // proces ginie z otwartym pytaniem
         val before = puts()
 
         val restartedAccount = accountRepo(AccountStore(prefs("account"), box))
         val sync = sync(acc = restartedAccount)
         runCurrent()
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
+        assertEquals(NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
         advanceTimeBy(30 * 60_000L); runCurrent()
         assertEquals(before, puts())
 
@@ -544,7 +517,7 @@ class BackupSyncTest {
         runCurrent()
 
         account.login(EMAIL, pw())
-        assertEquals(AfterLogin.Uploaded, sync.afterLogin())
+        assertNull(sync.afterLogin())
         runCurrent()
 
         assertEquals(setOf("Metformina"), serverMeds())
@@ -561,7 +534,7 @@ class BackupSyncTest {
         val sync = sync()
         account.login(EMAIL, pw())
 
-        assertEquals(AfterLogin.Uploaded, sync.afterLogin())
+        assertNull(sync.afterLogin())
         runCurrent()
         assertEquals(emptySet<String>(), serverMeds())
         assertFalse(account.decisionPending)
@@ -569,9 +542,7 @@ class BackupSyncTest {
 
     @Test
     fun afterLoginDifferentDataOwnerFlagsOtherAccount() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         repo.add(med("Metformina"))
         advanceTimeBy(5_000); runCurrent()
         other.registered(OLA)
@@ -581,8 +552,8 @@ class BackupSyncTest {
         // sesja Anny wygasła, na tym telefonie loguje się Ola
         account.onUnauthorized(accountStore.token!!)
         assertTrue(account.login(OLA, pw()) is ApiResult.Ok)
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = true), sync.afterLogin())
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = true), sync.pendingChoice.value)
+        assertNull(sync.afterLogin())
+        assertEquals(NeedsChoice(fromOtherAccount = true, accountHasBackup = true), sync.pendingChoice.value)
 
         advanceTimeBy(30 * 60_000L); runCurrent()
         assertEquals(before, puts())
@@ -604,18 +575,19 @@ class BackupSyncTest {
         val corrupt = listOf(
             EncryptedBlob(ByteArray(12), ByteArray(64) { it.toByte() }),
             encryptBlob(s.dek, "to nie jest gzip".toByteArray(), blobAad(s.userId)),
-            encryptBlob(s.dek, SnapshotCodec.encode(otherRepo.dumpSnapshot(SyncedSettings()), Instant.EPOCH), blobAad("inne-konto")),
+            encryptBlob(s.dek, SnapshotCodec.encode(otherRepo.dumpSnapshot(SyncedSettings())), blobAad("inne-konto")),
         )
         corrupt.forEach { blob ->
             a.blob = blob
             a.version = 5
-            assertTrue(sync.afterLogin() is AfterLogin.NeedsChoice)
+            assertNull(sync.afterLogin())
+            assertEquals(NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
             assertEquals(ApiResult.Err(ApiError.UnreadableBackup), sync.resolve(restore = true))
             runCurrent()
             assertEquals(setOf("Metformina"), localMeds())
             assertEquals(setOf("Metformina"), storedMeds())
             assertTrue("decyzja wciąż czeka", account.decisionPending)
-            assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
+            assertEquals(NeedsChoice(fromOtherAccount = false), sync.pendingChoice.value)
         }
     }
 
@@ -627,7 +599,7 @@ class BackupSyncTest {
         val sync = sync()
         account.login(EMAIL, pw())
 
-        assertEquals(AfterLogin.Failed(ApiError.UnreadableBackup), sync.afterLogin())
+        assertEquals(ApiError.UnreadableBackup, sync.afterLogin())
         assertTrue(account.decisionPending)
         assertEquals(emptySet<String>(), localMeds())
     }
@@ -640,7 +612,7 @@ class BackupSyncTest {
         account.login(EMAIL, pw())
         api.offline = true
 
-        assertEquals(AfterLogin.Failed(ApiError.Network), sync.afterLogin())
+        assertEquals(ApiError.Network, sync.afterLogin())
         assertTrue(account.decisionPending)
         api.offline = false
         advanceTimeBy(30_000); runCurrent()
@@ -653,9 +625,7 @@ class BackupSyncTest {
 
     @Test
     fun logoutWithUnsyncedChangesDoesNotWipe() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         settings.theme = AppTheme.Dark
         settings.remindersEnabled = true
         api.offline = true
@@ -689,9 +659,7 @@ class BackupSyncTest {
 
     @Test
     fun logoutUploadsPendingChangesFirst() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         repo.add(med("Metformina"))
 
         assertEquals(LogoutResult.Done, sync.logout(force = false))
@@ -705,9 +673,7 @@ class BackupSyncTest {
 
     @Test
     fun logoutWhenSyncedWipesEverything() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         repo.add(med("Metformina"))
         advanceTimeBy(5_000); runCurrent()
         assertFalse(accountStore.dirty)
@@ -732,9 +698,7 @@ class BackupSyncTest {
 
     @Test
     fun logoutOfflineStillWipesWhenSynced() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         api.offline = true
 
         assertEquals(LogoutResult.Done, sync.logout(force = false))
@@ -783,9 +747,7 @@ class BackupSyncTest {
 
     @Test
     fun logoutWhileDecisionPendingDoesNotWipe() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         repo.add(med("Metformina"))
         advanceTimeBy(5_000); runCurrent()
         other.registered(OLA)
@@ -806,9 +768,9 @@ class BackupSyncTest {
     @Test
     fun crashAfterWipeBeforeLogoutLocallyDoesNotUpload() = test {
         val real = RoomMedicationStore(db.dao())
-        val crashing = object : MedicationStore by real {
+        val crashing = object : RoomMedicationStore(db.dao()) {
             override fun wipe() {
-                real.wipe()
+                super.wipe()
                 throw IllegalStateException("proces ginie zaraz po skasowaniu bazy")
             }
         }
@@ -844,9 +806,7 @@ class BackupSyncTest {
 
     @Test
     fun uploadNeverClearsDirtyForAChangeItDidNotInclude() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         // ktoś (np. „Spróbuj ponownie”) wysyła kopię dokładnie w chwili sygnału o zmianie
         backgroundScope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
             repo.changes.collect {
@@ -867,9 +827,7 @@ class BackupSyncTest {
 
     @Test
     fun exceptionInUploadDoesNotStopAutoBackup() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         var thrown = false
         api.beforeCall = {
             if (it == "putBackup" && !thrown) {
@@ -891,9 +849,7 @@ class BackupSyncTest {
 
     // telefon z danymi Anny, Ola loguje się na konto bez kopii
     private suspend fun TestScope.otherAccountDataOnEmptyAccount(): BackupSync {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         repo.add(med("Metformina"))
         advanceTimeBy(5_000); runCurrent()
         other.registered(OLA)
@@ -907,8 +863,8 @@ class BackupSyncTest {
         val sync = otherAccountDataOnEmptyAccount()
         val before = puts()
 
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.afterLogin())
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.pendingChoice.value)
+        assertNull(sync.afterLogin())
+        assertEquals(NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.pendingChoice.value)
         advanceTimeBy(30 * 60_000L); runCurrent()
         assertEquals(before, puts())
         assertNull(api.account(OLA).blob)
@@ -930,7 +886,8 @@ class BackupSyncTest {
     @Test
     fun otherAccountDataKeptOnRequestIsUploaded() = test {
         val sync = otherAccountDataOnEmptyAccount()
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.afterLogin())
+        assertNull(sync.afterLogin())
+        assertEquals(NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.pendingChoice.value)
 
         assertEquals(ApiResult.Ok(Unit), sync.resolve(restore = false))
         assertEquals(setOf("Metformina"), serverMeds(OLA))
@@ -940,7 +897,8 @@ class BackupSyncTest {
     @Test
     fun otherAccountChoiceFallsBackToRestoreWhenBackupAppearedMeanwhile() = test {
         val sync = otherAccountDataOnEmptyAccount()
-        assertEquals(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.afterLogin())
+        assertNull(sync.afterLogin())
+        assertEquals(NeedsChoice(fromOtherAccount = true, accountHasBackup = false), sync.pendingChoice.value)
 
         // zanim użytkownik wybierze, inny telefon Oli wysyła kopię
         other.login(OLA, pw())
@@ -955,23 +913,20 @@ class BackupSyncTest {
 
     @Test
     fun emptyPhoneOfOtherAccountJustConfirmsOwnerOnEmptyAccount() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         other.registered(OLA)
         account.onUnauthorized(accountStore.token!!)
         account.login(OLA, pw())
 
-        assertEquals(AfterLogin.Uploaded, sync.afterLogin())
+        assertNull(sync.afterLogin())
+        assertEquals("pusta kopia telefonu trafiła na konto", emptySet<String>(), serverMeds(OLA))
         assertNull(sync.pendingChoice.value)
         assertFalse(account.decisionPending)
     }
 
     @Test
     fun logoutFinishesEvenWhenApiLogoutThrows() = test {
-        account.registered()
-        val sync = sync()
-        runCurrent()
+        val sync = registeredSync()
         api.logoutThrows = true
 
         assertEquals(LogoutResult.Done, sync.logout(force = true))

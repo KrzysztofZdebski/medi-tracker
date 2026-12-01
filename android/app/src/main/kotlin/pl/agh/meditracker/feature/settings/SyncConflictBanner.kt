@@ -16,7 +16,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import pl.agh.meditracker.core.appViewModel
-import pl.agh.meditracker.data.account.AfterLogin
+import pl.agh.meditracker.data.account.NeedsChoice
 import pl.agh.meditracker.data.account.BackupSync
 import pl.agh.meditracker.data.account.SyncStatus
 import pl.agh.meditracker.data.account.api.ApiError
@@ -106,7 +106,7 @@ fun SyncConflictBannerContent(modifier: Modifier = Modifier, onOpen: () -> Unit)
 /** Wybór po konflikcie: zawsze "kopia na koncie istnieje" (inny telefon ją zapisał albo przejął konto). */
 @Composable
 fun ConflictChoiceSheet(busy: Boolean, error: ApiError?, onLater: () -> Unit, onChoose: (restore: Boolean) -> Unit) {
-    RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = false, accountHasBackup = true), busy, error, onLater, onChoose)
+    RestoreChoiceSheet(NeedsChoice(fromOtherAccount = false, accountHasBackup = true), busy, error, onLater, onChoose)
 }
 
 /** Arkusz konfliktu nad całą aplikacją; otwierają go baner i "Moje konto". */

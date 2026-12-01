@@ -18,8 +18,8 @@ import kotlinx.coroutines.sync.withLock
 import pl.agh.meditracker.data.account.api.AccountApi
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
-import pl.agh.meditracker.data.account.api.PutOutcome
 import pl.agh.meditracker.data.account.api.RemoteBackup
+import pl.agh.meditracker.data.account.api.getOrElse
 import pl.agh.meditracker.data.account.crypto.blobAad
 import pl.agh.meditracker.data.account.crypto.decryptBlob
 import pl.agh.meditracker.data.account.crypto.encryptBlob
@@ -44,29 +44,18 @@ sealed interface SyncStatus {
     data object Failed : SyncStatus
 }
 
-/** Wynik decyzji po logowaniu (spec §6.2.4). */
-sealed interface AfterLogin {
-    /** Telefon był pusty: dane z konta są już na telefonie. */
-    data object Restored : AfterLogin
-
-    /** Dane z telefonu są (albo zaraz będą) kopią konta; także gdy obie strony są puste. */
-    data object Uploaded : AfterLogin
-
-    /**
-     * Użytkownik wybiera [BackupSync.resolve]: obie strony mają dane albo dane innego konta trafiają na konto bez
-     * kopii (R21; wtedy [accountHasBackup] jest false, a „przywróć” oznacza pusty telefon).
-     */
-    data class NeedsChoice(val fromOtherAccount: Boolean, val accountHasBackup: Boolean = true) : AfterLogin
-
-    /** Nic nie zmieniono; decyzja wciąż czeka (przy błędzie sieci ponowimy ją w tle). */
-    data class Failed(val error: ApiError) : AfterLogin
-}
+/**
+ * Pytanie przywróć / zachowaj po logowaniu (spec §6.2.4), na które użytkownik odpowiada przez [BackupSync.resolve]:
+ * obie strony mają dane albo dane innego konta trafiają na konto bez kopii (R21; wtedy [accountHasBackup] jest
+ * false, a „przywróć” oznacza pusty telefon).
+ */
+data class NeedsChoice(val fromOtherAccount: Boolean, val accountHasBackup: Boolean = true)
 
 enum class LogoutResult { Done, Unsynced }
 
 /**
  * Zaszyfrowana kopia zapasowa (spec §5.2, §6.2–6.6): po każdej zmianie w [repository] albo w zsynchronizowanych
- * ustawieniach oznacza dane jako brudne i po [debounceMillis] wysyła całość; rozstrzyga przywróć / zachowaj po
+ * ustawieniach oznacza dane jako brudne i po chwili (debounce) wysyła całość; rozstrzyga przywróć / zachowaj po
  * logowaniu i po konflikcie; wylogowanie najpierw wysyła zaległe zmiany, potem kasuje dane z telefonu.
  *
  * Bezpieczeństwo danych:
@@ -94,7 +83,6 @@ class BackupSync(
     private val api: AccountApi,
     private val scope: CoroutineScope,
     private val clock: Clock,
-    private val debounceMillis: Long = DEBOUNCE_MILLIS,
 ) {
     // jedna operacja na kopii naraz: wysyłanie, decyzja po logowaniu, konflikt, wylogowanie
     private val ops = Mutex()
@@ -115,11 +103,8 @@ class BackupSync(
     val status: StateFlow<SyncStatus> = _status
 
     /** Pytanie przywróć / zachowaj czekające na użytkownika (także po restarcie aplikacji, R17). */
-    private val _pendingChoice = MutableStateFlow<AfterLogin.NeedsChoice?>(null)
-    val pendingChoice: StateFlow<AfterLogin.NeedsChoice?> = _pendingChoice
-
-    // pytanie dotyczy danych innego konta przy koncie bez kopii (R21): „przywróć” = zacznij od pustego telefonu
-    @Volatile private var choiceForEmptyAccount = false
+    private val _pendingChoice = MutableStateFlow<NeedsChoice?>(null)
+    val pendingChoice: StateFlow<NeedsChoice?> = _pendingChoice
 
     // R20: wyjątek w pracy w tle nie może zabić procesu ani po cichu zatrzymać kopii
     private val guard = CoroutineExceptionHandler { _, e -> onCrash(e) }
@@ -153,8 +138,12 @@ class BackupSync(
         return status.value
     }
 
-    /** Wołane przez UI zaraz po udanym logowaniu (spec §6.2.4). */
-    suspend fun afterLogin(): AfterLogin = ops.withLock { decideLocked() }
+    /**
+     * Wołane przez UI zaraz po udanym logowaniu (spec §6.2.4). Null: rozstrzygnięte (telefon był pusty i ma już dane
+     * z konta albo dane z telefonu są, lub zaraz będą, kopią konta) albo na użytkownika czeka pytanie w
+     * [pendingChoice]. Błąd: nic nie zmieniono, decyzja wciąż czeka (przy błędzie sieci ponowimy ją w tle).
+     */
+    suspend fun afterLogin(): ApiError? = ops.withLock { decideLocked() }
 
     /**
      * Wybór użytkownika po logowaniu albo po konflikcie (spec §6.3.3): przejęcie konta, potem przywrócenie kopii
@@ -163,51 +152,35 @@ class BackupSync(
     suspend fun resolve(restore: Boolean): ApiResult<Unit> = ops.withLock {
         val s = account.session() ?: return@withLock ApiResult.Err(ApiError.Unauthorized)
         try {
-            val (epoch, version) = when (val r = api.takeover(s.token)) {
-                is ApiResult.Err -> return@withLock failure(s, r)
-                is ApiResult.Ok -> r.value
-            }
+            val (epoch, version) = api.takeover(s.token).getOrElse { return@withLock failure(s, it) }
             cancelTimers()
-            // R21: dane innego konta, konto bez kopii; „przywróć” = pusty telefon. Ale między pytaniem a wyborem ktoś
-            // mógł wysłać kopię (inny telefon), a wtedy zwykłe przywrócenie, nie kasowanie.
-            var backup: RemoteBackup? = null
-            if (restore && choiceForEmptyAccount) {
-                backup = when (val r = api.getBackup(s.token)) {
-                    is ApiResult.Err -> return@withLock failure(s, r)
-                    is ApiResult.Ok -> r.value
-                }
-            }
-            if (restore && choiceForEmptyAccount && backup?.blob == null) {
-                accountStore.epoch = epoch
-                accountStore.backupVersion = version
-                val seq = synchronized(lock) { changeSeq }
-                wipeLocal()
-                accountStore.lastBackupAt = null
-                synchronized(lock) { if (changeSeq == seq) accountStore.dirty = false }
-                account.confirmDataOwner()
-                settled()
-                ApiResult.Ok(Unit)
-            } else if (restore) {
-                // Nowy epoch zapisujemy dopiero razem z przywróconymi danymi. Do tego czasu telefon ma stary epoch,
-                // więc każdy PUT jego (porzucanych) danych dostanie 409: po błędzie pobrania, po wylogowaniu bez
-                // wymuszenia i po śmierci procesu w trakcie.
-                val fetched = backup ?: when (val r = api.getBackup(s.token)) {
-                    is ApiResult.Err -> return@withLock failure(s, r)
-                    is ApiResult.Ok -> r.value
-                }
-                if (!restoreLocked(s, fetched, epoch)) return@withLock ApiResult.Err(ApiError.UnreadableBackup)
-                account.confirmDataOwner()
-                settled()
-                ApiResult.Ok(Unit)
-            } else {
+            if (!restore) {
                 accountStore.epoch = epoch
                 accountStore.backupVersion = version
                 // wybór zapada już tu; jeśli wysyłanie się nie uda, flaga dirty i ponowienie dokończą sprawę
                 markDirty()
-                account.confirmDataOwner()
-                settled()
-                uploadLocked()
+            } else {
+                // Nowy epoch zapisujemy dopiero razem z przywróconymi danymi. Do tego czasu telefon ma stary epoch,
+                // więc każdy PUT jego (porzucanych) danych dostanie 409: po błędzie pobrania, po wylogowaniu bez
+                // wymuszenia i po śmierci procesu w trakcie.
+                val backup = api.getBackup(s.token).getOrElse { return@withLock failure(s, it) }
+                if (backup.blob == null && _pendingChoice.value?.accountHasBackup == false) {
+                    // R21: dane innego konta, konto bez kopii; „przywróć” = pusty telefon. Kopia sprawdzona dopiero
+                    // teraz, bo między pytaniem a wyborem ktoś mógł ją wysłać (inny telefon), a wtedy zwykłe
+                    // przywrócenie, nie kasowanie.
+                    accountStore.epoch = epoch
+                    accountStore.backupVersion = version
+                    val seq = synchronized(lock) { changeSeq }
+                    wipeLocal()
+                    accountStore.lastBackupAt = null
+                    synchronized(lock) { if (changeSeq == seq) accountStore.dirty = false }
+                } else if (!restoreLocked(s, backup, epoch)) {
+                    return@withLock ApiResult.Err(ApiError.UnreadableBackup)
+                }
             }
+            account.confirmDataOwner()
+            settled()
+            if (restore) ApiResult.Ok(Unit) else uploadLocked()
         } finally {
             s.dek.fill(0)
         }
@@ -238,11 +211,7 @@ class BackupSync(
         account.logoutLocally()
         cancelTimers()
         clearChoice()
-        synchronized(lock) {
-            conflict = false
-            failed = false
-            refresh()
-        }
+        clearFlags()
         LogoutResult.Done
     }
 
@@ -262,51 +231,44 @@ class BackupSync(
             }
             return
         }
-        if (previous != null && previous !is AccountState.LoggedIn) {
-            // nowa sesja ma nowy epoch; stary konflikt nie obowiązuje
-            synchronized(lock) {
-                conflict = false
-                failed = false
-                refresh()
-            }
-        }
+        // nowa sesja ma nowy epoch; stary konflikt nie obowiązuje
+        if (previous != null && previous !is AccountState.LoggedIn) clearFlags()
         when {
             // start aplikacji z nierozstrzygniętą decyzją (proces zginął przy pytaniu albo bez sieci): ponów ją
-            previous == null && account.decisionPending -> scope.launch(guard) { ops.withLock { decideLocked() } }
+            previous == null && account.decisionPending -> launchDecide()
             // R6: pierwsza kopia po rejestracji, zaległe zmiany przy starcie i po ponownym logowaniu
             accountStore.dirty && canAutoUpload() -> launchUpload()
         }
     }
 
-    // R20: nieoczekiwany wyjątek kończy się Failed; decyzja zostaje nierozstrzygnięta, dirty bez zmian
-    private suspend fun decideLocked(): AfterLogin = try {
+    // R20: nieoczekiwany wyjątek kończy się błędem; decyzja zostaje nierozstrzygnięta, dirty bez zmian
+    private suspend fun decideLocked(): ApiError? = try {
         decideUnguarded()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         onCrash(e)
-        AfterLogin.Failed(ApiError.Server)
+        ApiError.Server
     }
 
-    private suspend fun decideUnguarded(): AfterLogin {
-        val s = account.session() ?: return AfterLogin.Failed(ApiError.Unauthorized)
+    // null: rozstrzygnięte albo pytanie czeka w pendingChoice; patrz [afterLogin]
+    private suspend fun decideUnguarded(): ApiError? {
+        val s = account.session() ?: return ApiError.Unauthorized
         try {
             val owner = accountStore.dataOwnerUserId
             val pending = owner != s.userId
             val fromOtherAccount = owner != null && owner != s.userId
-            val backup = when (val r = api.getBackup(s.token)) {
-                is ApiResult.Err -> {
-                    failure(s, r)
-                    if (r.error in RETRYABLE) scheduleRetry()
-                    return AfterLogin.Failed(r.error)
-                }
-                is ApiResult.Ok -> r.value
+            val backup = api.getBackup(s.token).getOrElse {
+                failure(s, it)
+                if (it.error in RETRYABLE) scheduleRetry()
+                return it.error
             }
             if (backup.blob == null) {
-                // R21: cudzych danych nie kopiujemy po cichu na nowe konto; użytkownik wybiera (o ile telefon
-                // w ogóle ma dane, inaczej nie ma o co pytać)
                 if (fromOtherAccount && !phoneIsEmpty()) {
-                    return raiseChoice(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), emptyAccount = true)
+                    // R21: cudzych danych nie kopiujemy po cichu na nowe konto; użytkownik wybiera (o ile telefon
+                    // w ogóle ma dane, inaczej nie ma o co pytać)
+                    _pendingChoice.value = NeedsChoice(fromOtherAccount = true, accountHasBackup = false)
+                    return null
                 }
                 // konto bez kopii (nowe albo po resecie bez kodu, R7): dane z telefonu stają się kopią, także puste
                 accountStore.backupVersion = backup.version
@@ -314,21 +276,19 @@ class BackupSync(
                 account.confirmDataOwner()
                 clearChoice()
                 uploadLocked()
-                return AfterLogin.Uploaded
-            }
-            if (!pending && backup.version == accountStore.backupVersion) {
+            } else if (!pending && backup.version == accountStore.backupVersion) {
                 // to samo konto i nikt nic nie zapisał od naszej ostatniej kopii: zwykła synchronizacja (§6.8.3)
                 clearChoice()
                 uploadLocked()
-                return AfterLogin.Uploaded
-            }
-            if (phoneIsEmpty()) {
-                if (!restoreLocked(s, backup)) return AfterLogin.Failed(ApiError.UnreadableBackup)
+            } else if (phoneIsEmpty()) {
+                // telefon był pusty: po cichu dostaje dane z konta
+                if (!restoreLocked(s, backup)) return ApiError.UnreadableBackup
                 account.confirmDataOwner()
                 clearChoice()
-                return AfterLogin.Restored
+            } else {
+                _pendingChoice.value = NeedsChoice(fromOtherAccount)
             }
-            return raiseChoice(AfterLogin.NeedsChoice(fromOtherAccount), emptyAccount = false)
+            return null
         } finally {
             s.dek.fill(0)
         }
@@ -387,33 +347,27 @@ class BackupSync(
             changeSeq
         }
         try {
-            val result = put(s)
-            if (result is ApiResult.Err) {
-                failure(s, result)
-                synchronized(lock) { failed = result.error != ApiError.Unauthorized }
-                if (result.error in RETRYABLE) scheduleRetry()
-                return result
-            }
-            return when (val outcome = (result as ApiResult.Ok).value) {
-                is PutOutcome.Saved -> {
-                    accountStore.backupVersion = outcome.version
-                    accountStore.lastBackupAt = clock.instant()
-                    synchronized(lock) {
-                        // dirty znika tylko, jeśli od zrzutu nic się nie zmieniło
-                        if (changeSeq == seq) accountStore.dirty = false
-                        retryJob?.cancel()
-                        retryJob = null
-                        retryDelay = FIRST_RETRY_MILLIS
-                    }
-                    ApiResult.Ok(Unit)
-                }
-                is PutOutcome.Conflict -> {
-                    // wersji z 409 nie zapisujemy: następny PUT ma się opierać tylko na kopii, którą znamy
+            val version = put(s).getOrElse { err ->
+                if (err.error == ApiError.Conflict) {
+                    // 409: wersji z odpowiedzi nie zapisujemy (następny PUT ma się opierać tylko na kopii, którą
+                    // znamy) i nie jest to nieudana próba: flaga failed zostaje, nic nie ponawiamy
                     synchronized(lock) { conflict = true }
                     cancelTimers()
-                    ApiResult.Err(ApiError.Conflict)
+                } else {
+                    failure(s, err)
+                    synchronized(lock) { failed = err.error != ApiError.Unauthorized }
+                    if (err.error in RETRYABLE) scheduleRetry()
                 }
+                return err
             }
+            accountStore.backupVersion = version
+            accountStore.lastBackupAt = clock.instant()
+            synchronized(lock) {
+                // dirty znika tylko, jeśli od zrzutu nic się nie zmieniło
+                if (changeSeq == seq) accountStore.dirty = false
+                resetRetry()
+            }
+            return ApiResult.Ok(Unit)
         } finally {
             s.dek.fill(0)
             synchronized(lock) {
@@ -425,8 +379,8 @@ class BackupSync(
 
     // Zrzut idzie kolejką zapisów repozytorium, więc zawiera każdą zmianę sprzed wywołania. Nieoczekiwany wyjątek
     // (baza, kodowanie, klient HTTP) to zwykła nieudana próba: Failed, dirty zostaje, ponowienie (R20).
-    private suspend fun put(s: Session): ApiResult<PutOutcome> = try {
-        val plain = SnapshotCodec.encode(repository.dumpSnapshot(currentSynced()), clock.instant())
+    private suspend fun put(s: Session): ApiResult<Long> = try {
+        val plain = SnapshotCodec.encode(repository.dumpSnapshot(currentSynced()))
         val blob = encryptBlob(s.dek, plain, blobAad(s.userId))
         api.putBackup(s.token, s.epoch, accountStore.backupVersion, blob)
     } catch (e: CancellationException) {
@@ -450,14 +404,16 @@ class BackupSync(
         scope.launch(guard) { ops.withLock { if (canAutoUpload()) uploadLocked() } }
     }
 
+    private fun launchDecide() {
+        scope.launch(guard) { ops.withLock { decideLocked() } }
+    }
+
     // Odliczanie i ponowienie tylko uruchamiają osobne wysyłanie: anulowanie timera nie przerywa trwającego PUT.
     private fun scheduleDebounce() = synchronized(lock) {
-        retryJob?.cancel()
-        retryJob = null
-        retryDelay = FIRST_RETRY_MILLIS
+        resetRetry()
         debounceJob?.cancel()
         debounceJob = scope.launch(guard) {
-            delay(debounceMillis)
+            delay(DEBOUNCE_MILLIS)
             launchUpload()
         }
     }
@@ -470,15 +426,20 @@ class BackupSync(
             delay(wait)
             when {
                 !account.decisionPending -> launchUpload()
-                _pendingChoice.value == null -> scope.launch(guard) { ops.withLock { decideLocked() } }
+                _pendingChoice.value == null -> launchDecide()
             }
         }
     }
 
     private fun cancelTimers() = synchronized(lock) {
         debounceJob?.cancel()
-        retryJob?.cancel()
         debounceJob = null
+        resetRetry()
+    }
+
+    // pod [lock]
+    private fun resetRetry() {
+        retryJob?.cancel()
         retryJob = null
         retryDelay = FIRST_RETRY_MILLIS
     }
@@ -497,15 +458,14 @@ class BackupSync(
         }
     }
 
-    private fun raiseChoice(choice: AfterLogin.NeedsChoice, emptyAccount: Boolean): AfterLogin.NeedsChoice {
-        choiceForEmptyAccount = emptyAccount
-        _pendingChoice.value = choice
-        return choice
+    private fun clearFlags() = synchronized(lock) {
+        conflict = false
+        failed = false
+        refresh()
     }
 
     private fun clearChoice() {
         _pendingChoice.value = null
-        choiceForEmptyAccount = false
     }
 
     // kasuje dane telefonu i zsynchronizowane ustawienia; własny zapis ustawień nie oznacza zmian (R15)

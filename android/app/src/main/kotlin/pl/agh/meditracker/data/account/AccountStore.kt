@@ -19,6 +19,11 @@ data class PendingRegistration(
 ) {
     enum class Stage { Verify, ShowRecoveryCode }
 
+    fun wipe() {
+        dek.fill(0)
+        authKey?.fill(0)
+    }
+
     override fun toString() = "PendingRegistration(stage=$stage)"
 }
 
@@ -31,21 +36,11 @@ data class PendingRegistration(
  */
 class AccountStore(private val prefs: SharedPreferences, private val box: SecretBox) {
 
-    var userId: String?
-        get() = prefs.getString(USER_ID, null)
-        set(value) = write { putOrRemove(USER_ID, value) }
-
-    var email: String?
-        get() = prefs.getString(EMAIL, null)
-        set(value) = write { putOrRemove(EMAIL, value) }
-
-    var token: String?
-        get() = readSealed(TOKEN)?.toString(Charsets.UTF_8)
-        set(value) = write { putSealed(TOKEN, value?.toByteArray(Charsets.UTF_8)) }
-
-    var dek: ByteArray?
-        get() = readSealed(DEK)
-        set(value) = write { putSealed(DEK, value) }
+    // sesję zapisuje w całości [startSession], więc te cztery pola są tylko do odczytu
+    val userId: String? get() = prefs.getString(USER_ID, null)
+    val email: String? get() = prefs.getString(EMAIL, null)
+    val token: String? get() = readSealed(TOKEN)?.toString(Charsets.UTF_8)
+    val dek: ByteArray? get() = readSealed(DEK)
 
     var epoch: Long?
         get() = readLong(EPOCH)

@@ -33,18 +33,16 @@ import pl.agh.meditracker.MainActivity
 import pl.agh.meditracker.R
 import pl.agh.meditracker.data.repository.MedicationRepository
 import pl.agh.meditracker.data.user.DrainAppWritesRule
+import pl.agh.meditracker.metformin
 import pl.agh.meditracker.model.Dose
 import pl.agh.meditracker.model.DoseStatus
-import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
 import pl.agh.meditracker.reminder.ReminderReceiver
 import pl.agh.meditracker.reminder.RescheduleReceiver
 import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.reminder.reminderFor
 import java.io.File
 import java.time.Clock
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -54,12 +52,6 @@ import kotlin.math.roundToInt
 
 private val eight = LocalTime.of(8, 0)
 private val evening = LocalTime.of(20, 0)
-
-private fun metformin(start: LocalDate, times: List<LocalTime> = listOf(eight, evening), doseQty: Int = 1, stock: Int = 30) = Medication(
-    name = "Metformina", strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-    schedule = Schedule(doseQty, DayOfWeek.entries.toSet(), times, start),
-    stock = stock, refillThreshold = 5,
-)
 
 class TodayWidgetStateTest {
     private val date = LocalDate.of(2026, 11, 6)

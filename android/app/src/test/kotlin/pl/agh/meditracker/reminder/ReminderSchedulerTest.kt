@@ -25,13 +25,11 @@ import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.data.notifications.NotificationController
 import pl.agh.meditracker.data.repository.MedicationRepository
 import pl.agh.meditracker.data.settings.SettingsStore
+import pl.agh.meditracker.metformin
 import pl.agh.meditracker.model.Dose
 import pl.agh.meditracker.model.DoseStatus
-import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
 import java.time.Clock
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -44,12 +42,6 @@ class TestApp : MediTrackerApp() {
         container = AppContainer(this)
     }
 }
-
-private fun medication(start: LocalDate) = Medication(
-    name = "Metformina", strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-    schedule = Schedule(1, DayOfWeek.entries.toSet(), listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)), start),
-    stock = 30, refillThreshold = 5,
-)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -69,7 +61,7 @@ class ReminderSchedulerTest {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val repository = MedicationRepository(clock)
         val settings = SettingsStore(app).apply { remindersEnabled = true }
-        val med = repository.add(medication(today))
+        val med = repository.add(metformin(today))
         ReminderScheduler(app, repository, settings, clock).start(backgroundScope)
         runCurrent()
         val tomorrow = today.plusDays(1)
@@ -94,7 +86,7 @@ class ReminderSchedulerTest {
     @Test fun removedMedicationLosesItsAlarms() = runTest {
         val repository = MedicationRepository(clock)
         val settings = SettingsStore(app).apply { remindersEnabled = true }
-        val med = repository.add(medication(today))
+        val med = repository.add(metformin(today))
         ReminderScheduler(app, repository, settings, clock).start(backgroundScope)
         runCurrent()
         repository.remove(med.id)
@@ -102,7 +94,7 @@ class ReminderSchedulerTest {
         assertTrue(scheduled().isEmpty())
 
         // „Cofnij” przywraca też przypomnienia
-        repository.restore(med.id)
+        repository.restoreAll(listOf(med.id))
         runCurrent()
         assertEquals(4, scheduled().size)
     }
@@ -127,7 +119,7 @@ class ReminderReceiverTest {
     private fun setUp(): Medication {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         container.settings.remindersEnabled = true
-        return container.medications.add(medication(today))
+        return container.medications.add(metformin(today))
     }
 
     @Test fun reminderShowsNotificationAndTakeMarksDose() {
@@ -169,7 +161,7 @@ class ReminderReceiverTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun deletingMedicationRemovesItsShownNotificationOnly() = runTest {
         val med = setUp()
-        val other = container.medications.add(medication(today))
+        val other = container.medications.add(metformin(today))
         ReminderReceiver().onReceive(app, remind(med))
         ReminderReceiver().onReceive(app, remind(other))
         assertEquals(2, notifications.size())
@@ -193,7 +185,7 @@ class ReminderReceiverTest {
     }
 
     @Test fun noTakeActionWithoutStock() {
-        val med = container.medications.add(medication(today).copy(stock = 0)).also {
+        val med = container.medications.add(metformin(today).copy(stock = 0)).also {
             shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             container.settings.remindersEnabled = true
         }

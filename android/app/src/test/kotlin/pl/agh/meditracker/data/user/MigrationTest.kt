@@ -21,7 +21,7 @@ import java.time.LocalTime
 
 /**
  * Baza utworzona surowym SQL ze schematu 1.json (bez Room), z wierszami sprzed suplementów,
- * otwarta tak jak w aplikacji (UserDatabase.open z MIGRATION_1_2).
+ * otwarta tak jak w aplikacji (UserDatabase.open, automatyczna migracja Room 1→2).
  */
 @RunWith(RobolectricTestRunner::class)
 // zwykła Application: MediTrackerApp sama otwiera user.db, a tu baza ma powstać ręcznie

@@ -1,6 +1,7 @@
 package pl.agh.meditracker.data.user
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -14,8 +15,6 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 
 // Dane użytkownika (user.db), osobno od katalogu leków, żeby podmiana katalogu nie mogła ich dotknąć.
 // Nazwy tabel jak w docs/baza-danych.md; na razie tylko to, co obsługuje aplikacja.
@@ -187,20 +186,14 @@ interface UserDao {
 @Database(
     entities = [MedicationRow::class, ScheduleRow::class, DoseLogRow::class, HistoryRow::class],
     version = 2,
+    // 1→2: rodzaj produktu (lek albo suplement); Room dodaje kolumny kind i med_kind z wartością domyślną 'Drug',
+    // więc dotychczasowe wiersze, także w historii, to leki
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class UserDatabase : RoomDatabase() {
     abstract fun dao(): UserDao
 
     companion object {
-        fun open(context: Context): UserDatabase =
-            Room.databaseBuilder(context, UserDatabase::class.java, "user.db").addMigrations(MIGRATION_1_2).build()
-    }
-}
-
-// rodzaj produktu (lek albo suplement); dotychczasowe wiersze, także w historii, to leki
-val MIGRATION_1_2 = object : Migration(1, 2) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE medication ADD COLUMN kind TEXT NOT NULL DEFAULT 'Drug'")
-        db.execSQL("ALTER TABLE history_entry ADD COLUMN med_kind TEXT NOT NULL DEFAULT 'Drug'")
+        fun open(context: Context): UserDatabase = Room.databaseBuilder(context, UserDatabase::class.java, "user.db").build()
     }
 }

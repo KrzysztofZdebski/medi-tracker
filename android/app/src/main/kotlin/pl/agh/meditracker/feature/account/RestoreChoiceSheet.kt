@@ -26,8 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import pl.agh.meditracker.R
 import pl.agh.meditracker.core.appViewModel
-import pl.agh.meditracker.data.account.AfterLogin
 import pl.agh.meditracker.data.account.BackupSync
+import pl.agh.meditracker.data.account.NeedsChoice
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.ui.components.AlertTone
@@ -69,8 +69,7 @@ class RestoreChoiceViewModel(private val backup: BackupSync) : ViewModel() {
         error = null
         viewModelScope.launch {
             try {
-                val result = backup.afterLogin()
-                if (result is AfterLogin.Failed) error = result.error
+                error = backup.afterLogin()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -127,7 +126,7 @@ fun RestoreChoiceHost() {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RestoreChoiceSheet(choice: AfterLogin.NeedsChoice, busy: Boolean, error: ApiError?, onLater: () -> Unit, onChoose: (restore: Boolean) -> Unit) {
+fun RestoreChoiceSheet(choice: NeedsChoice, busy: Boolean, error: ApiError?, onLater: () -> Unit, onChoose: (restore: Boolean) -> Unit) {
     val withBackup = choice.accountHasBackup
     val explanation = when {
         choice.fromOtherAccount && withBackup ->
