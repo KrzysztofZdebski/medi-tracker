@@ -2,12 +2,7 @@
 
 Projekt bazy danych aplikacji (Kotlin, Android, SQLite). 
 
-
-| Plik | Zawartość |
-|---|---|
-| [`schema/catalog_db.sql`](schema/catalog_db.sql) | katalog leków z RPL (tylko do odczytu) |
-| [`schema/user_db.sql`](schema/user_db.sql) | dane użytkownika (harmonogramy, historia, zapasy, cache) |
-| [`schema/queries.sql`](schema/queries.sql) | kluczowe zapytania: skan, wyszukiwanie, agenda dnia, oznaczenie dawki, stan zapasu |
+Faktyczny schemat katalogu leków opisuje [catalog.md](catalog.md).
 
 ## Najważniejsze decyzje
 
