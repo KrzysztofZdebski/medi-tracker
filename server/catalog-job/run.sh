@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the drug catalog now (if missing or BUILD_ON_START is set) and then daily at 05:17 UTC.
+# Builds the drug catalog now (if there is none yet) and then daily at 05:17 UTC.
 # A failed build is logged and the previous files stay in place.
 set -eu
 
@@ -19,15 +19,10 @@ off_refresh() {
   curl -fsSL --retry 3 --retry-delay 60 --max-time 3600 -A "mediTracker-catalog/1.0" \
     -o /tmp/off.csv.gz "$OFF_URL" || rc=1
   if [ "$rc" = 0 ]; then
-    python off.py /tmp/off.csv.gz /tmp/off-supplements.tsv || rc=1
+    # off.py writes "$OFF_CACHE.tmp" and renames it only on success: the cache is replaced atomically
+    python off.py /tmp/off.csv.gz "$OFF_CACHE" || rc=1
   fi
-  if [ "$rc" = 0 ]; then
-    mv /tmp/off-supplements.tsv "$(dirname "$OFF_CACHE")/.off.tmp" || rc=1
-  fi
-  if [ "$rc" = 0 ]; then
-    mv "$(dirname "$OFF_CACHE")/.off.tmp" "$OFF_CACHE" || rc=1
-  fi
-  rm -f /tmp/off.csv.gz /tmp/off-supplements.tsv /tmp/off-supplements.tsv.tmp
+  rm -f /tmp/off.csv.gz "$OFF_CACHE.tmp"
   return $rc
 }
 
@@ -38,11 +33,8 @@ build() {
   off_refresh || echo "OFF refresh failed, using previous cache if any"
   curl -fsSL --retry 5 --retry-delay 30 --max-time 600 -o /tmp/overall.xml "$RPL_URL" || return 1
   rm -rf /tmp/out
-  if [ -f "$OFF_CACHE" ]; then
-    python build.py /tmp/overall.xml /tmp/out "$OFF_CACHE" || return 1
-  else
-    python build.py /tmp/overall.xml /tmp/out || return 1
-  fi
+  # build.py only warns when the cache is missing or broken and then publishes the RPL part alone
+  python build.py /tmp/overall.xml /tmp/out "$OFF_CACHE" || return 1
   [ -s /tmp/out/leki.sqlite.gz ] && [ -s /tmp/out/version.json ] || return 1
   # database first, then version.json: clients never see a version pointing at an old file
   mv /tmp/out/leki.sqlite.gz "$CATALOG_DIR/.leki.tmp" || return 1
@@ -72,8 +64,7 @@ seconds_until_next_run() {
 }
 
 mkdir -p "$CATALOG_DIR" "$(dirname "$OFF_CACHE")"
-# BUILD_ON_START (any non-empty value) forces a build on every container start.
-if [ ! -f "$CATALOG_DIR/version.json" ] || [ -n "${BUILD_ON_START:-}" ]; then
+if [ ! -f "$CATALOG_DIR/version.json" ]; then
   run_build
 fi
 while true; do

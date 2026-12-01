@@ -1,10 +1,7 @@
 package pl.agh.meditracker.feature
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.provider.Settings
-import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsActions
@@ -20,7 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.data.notifications.NotificationAccess
 import pl.agh.meditracker.data.settings.AppSettings
@@ -28,24 +24,15 @@ import pl.agh.meditracker.data.settings.SettingsStore
 import pl.agh.meditracker.feature.settings.AccessibilityContent
 import pl.agh.meditracker.feature.settings.SettingsContent
 import pl.agh.meditracker.feature.settings.openAndroidAccessibilitySettings
+import pl.agh.meditracker.screenshot
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = Application::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class)
 class AccessibilityScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun screenshot(name: String) {
-        compose.runOnIdle {
-            val view = WindowInspector.getGlobalWindowViews().last()
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val directory = File("build/reports/design-screens").apply { mkdirs() }
-            File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
+    private fun screenshot(name: String) = compose.screenshot(name)
 
     private fun heading(text: String) = hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 

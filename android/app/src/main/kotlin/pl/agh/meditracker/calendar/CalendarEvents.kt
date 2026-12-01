@@ -15,8 +15,6 @@ import java.time.format.DateTimeFormatter
 // Wydarzenia kalendarza wyliczane z harmonogramów: jedno wydarzenie cykliczne na każdą godzinę dawki leku.
 // Ten plik nie używa klas Androida, więc logikę można testować zwykłym JUnitem.
 
-const val EVENT_MINUTES = 15
-
 // Docelowy wygląd jednej serii wydarzeń. Zależy tylko od leku i strefy, nie od bieżącej chwili,
 // więc ten sam stan leków zawsze daje te same skróty (powtórna synchronizacja niczego nie zmienia).
 data class CalendarEventSpec(
@@ -29,7 +27,7 @@ data class CalendarEventSpec(
     val endDate: LocalDate?,
     val zone: ZoneId,
 ) {
-    val key: String get() = eventKey(medicationId, time)
+    val key: String get() = "$medicationId@$time"
 
     // RRULE bez UNTIL; koniec serii dokłada [untilMillis] albo zamknięcie przy zmianie harmonogramu
     val rule: String
@@ -65,7 +63,7 @@ data class CalendarEventSpec(
         title = title,
         description = description,
         startMillis = startMillis,
-        duration = "PT${EVENT_MINUTES}M",
+        duration = "PT15M",
         timeZone = zone.id,
         rrule = rrule(rule, untilMillis),
     )
@@ -82,8 +80,6 @@ data class CalendarEventValues(
     val rrule: String,
 )
 
-fun eventKey(medicationId: String, time: LocalTime) = "$medicationId@$time"
-
 private val untilFormat = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
 
 // UNTIL w UTC, bo DTSTART ma strefę (EVENT_TIMEZONE); tak wymaga RFC 5545
@@ -91,12 +87,7 @@ fun rrule(rule: String, untilMillis: Long?): String =
     if (untilMillis == null) rule else "$rule;UNTIL=${untilFormat.format(Instant.ofEpochMilli(untilMillis))}"
 
 private fun shortHash(text: String): String =
-    MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
-
-fun calendarTitle(medication: Medication) = "${medication.name} ${medication.strength}".trim()
-
-fun calendarDescription(medication: Medication) =
-    "Dawka: ${medication.unit.format(medication.schedule.doseQty)}\nPrzypomnienia wysyła aplikacja mediTracker."
+    MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).copyOf(8).toHexString()
 
 // Wszystkie serie, które powinny być w kalendarzu: leki z listy (usunięte już na niej nie są) bez wykluczonych.
 fun calendarEvents(medications: List<Medication>, excluded: Set<String>, zone: ZoneId): List<CalendarEventSpec> =
@@ -104,8 +95,8 @@ fun calendarEvents(medications: List<Medication>, excluded: Set<String>, zone: Z
         med.schedule.times.distinct().sorted().map { time ->
             CalendarEventSpec(
                 medicationId = med.id,
-                title = calendarTitle(med),
-                description = calendarDescription(med),
+                title = "${med.name} ${med.strength}".trim(),
+                description = "Dawka: ${med.unit.format(med.schedule.doseQty)}\nPrzypomnienia wysyła aplikacja mediTracker.",
                 time = time,
                 days = med.schedule.days,
                 startDate = med.schedule.startDate,

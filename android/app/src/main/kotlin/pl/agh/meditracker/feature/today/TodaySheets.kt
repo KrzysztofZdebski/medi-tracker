@@ -2,30 +2,23 @@ package pl.agh.meditracker.feature.today
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
+import pl.agh.meditracker.data.settings.SettingsStore
+import pl.agh.meditracker.feature.addmedication.Muted
+import pl.agh.meditracker.feature.medicationdetails.RefillContent
 import pl.agh.meditracker.model.Dose
 import pl.agh.meditracker.model.Medication
 import pl.agh.meditracker.ui.components.AlertTone
@@ -34,13 +27,10 @@ import pl.agh.meditracker.ui.components.AppBottomSheet
 import pl.agh.meditracker.ui.components.AppTextButton
 import pl.agh.meditracker.ui.components.ChoiceChip
 import pl.agh.meditracker.ui.components.IconBadge
-import pl.agh.meditracker.ui.components.NumberStepper
 import pl.agh.meditracker.ui.components.PrimaryButton
 import pl.agh.meditracker.ui.components.SecondaryButton
 import pl.agh.meditracker.ui.theme.AppMotion
 import pl.agh.meditracker.ui.theme.LocalStatusColors
-
-private val snoozeOptions = listOf(10, 15, 30, 60)
 
 @Composable
 fun TodaySheets(
@@ -80,16 +70,11 @@ fun TodaySheets(
                     is TodaySheet.Snooze -> SnoozeSheet(shown.dose, onSnooze, onDismiss, defaultSnoozeMinutes)
                     is TodaySheet.LowStock -> LowStockSheet(shown.medication, onOpenRefill, onDismiss)
                     is TodaySheet.NoStock -> NoStockSheet(shown.medication, onOpenRefill, onDismiss)
-                    is TodaySheet.Refill -> RefillSheet(shown.medication, onRefill, onDismiss)
+                    is TodaySheet.Refill -> RefillContent(shown.medication, { onRefill(shown.medication, it) }, onDismiss)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun Muted(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -120,7 +105,7 @@ private fun SnoozeSheet(dose: Dose, onSnooze: (Dose, Int) -> Unit, onDismiss: ()
     var minutes by remember { mutableIntStateOf(defaultMinutes) }
     Muted("Kiedy przypomnieć o tej dawce?")
     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        snoozeOptions.forEach { option ->
+        SettingsStore.snoozeOptions.forEach { option ->
             ChoiceChip("$option min", option == minutes, { minutes = option }, Modifier.weight(1f), spoken = "$option minut")
         }
     }
@@ -136,7 +121,7 @@ private fun SnoozeSheet(dose: Dose, onSnooze: (Dose, Int) -> Unit, onDismiss: ()
 @Composable
 private fun LowStockSheet(med: Medication, onOpenRefill: (Medication) -> Unit, onDismiss: () -> Unit) {
     val palette = LocalStatusColors.current
-    IconBadge(R.raw.design_triangle_alert_24, size = 56.dp, containerColor = palette.warningContainer, contentColor = palette.warning)
+    IconBadge(R.drawable.design_triangle_alert_24, size = 56.dp, containerColor = palette.warningContainer, contentColor = palette.warning)
     Text("Pozostało ${med.unit.format(med.stock)}", style = MaterialTheme.typography.titleMedium)
     med.daysLeft?.let { Muted("To około ${daysText(it)} stosowania według Twojego harmonogramu.") }
     PrimaryButton("Uzupełnij zapas", { onOpenRefill(med) })
@@ -151,18 +136,4 @@ private fun NoStockSheet(med: Medication, onOpenRefill: (Medication) -> Unit, on
     Muted("Uzupełnij zapisany stan, jeśli masz nowe opakowanie.")
     PrimaryButton("Uzupełnij zapas", { onOpenRefill(med) })
     SecondaryButton("Wróć", onDismiss)
-}
-
-@Composable
-private fun RefillSheet(med: Medication, onRefill: (Medication, Int) -> Unit, onDismiss: () -> Unit) {
-    var amount by remember { mutableIntStateOf(med.packageSize?.filter(Char::isDigit)?.toIntOrNull() ?: 30) }
-    Muted("Ile ${med.unit.many} dodajesz do zapasu?")
-    NumberStepper(amount.toString(), { amount = (amount - 1).coerceAtLeast(1) }, { amount++ })
-    Text(
-        "Nowy stan: ${med.unit.format(med.stock + amount)}",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    PrimaryButton("Zapisz", { onRefill(med, amount) })
-    SecondaryButton("Anuluj", onDismiss)
 }

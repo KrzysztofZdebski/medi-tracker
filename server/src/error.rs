@@ -20,45 +20,33 @@ pub enum ApiError {
 }
 
 impl ApiError {
-    pub fn status(&self) -> StatusCode {
+    /// HTTP status and the `error` code of the JSON body.
+    pub fn parts(&self) -> (StatusCode, &'static str) {
         match self {
-            ApiError::InvalidInput | ApiError::InvalidCode => StatusCode::BAD_REQUEST,
-            ApiError::InvalidCredentials
-            | ApiError::Unauthorized
-            | ApiError::InvalidToken
-            | ApiError::InvalidRecovery => StatusCode::UNAUTHORIZED,
-            ApiError::Conflict { .. } => StatusCode::CONFLICT,
-            ApiError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
-            ApiError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
-            ApiError::Internal => StatusCode::INTERNAL_SERVER_ERROR,
-        }
-    }
-
-    pub fn code(&self) -> &'static str {
-        match self {
-            ApiError::InvalidInput => "invalid_input",
-            ApiError::InvalidCode => "invalid_code",
-            ApiError::InvalidCredentials => "invalid_credentials",
-            ApiError::Unauthorized => "unauthorized",
-            ApiError::InvalidToken => "invalid_token",
-            ApiError::InvalidRecovery => "invalid_recovery",
-            ApiError::Conflict { .. } => "conflict",
-            ApiError::TooLarge => "too_large",
-            ApiError::RateLimited => "rate_limited",
-            ApiError::Internal => "internal",
+            ApiError::InvalidInput => (StatusCode::BAD_REQUEST, "invalid_input"),
+            ApiError::InvalidCode => (StatusCode::BAD_REQUEST, "invalid_code"),
+            ApiError::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
+            ApiError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
+            ApiError::InvalidToken => (StatusCode::UNAUTHORIZED, "invalid_token"),
+            ApiError::InvalidRecovery => (StatusCode::UNAUTHORIZED, "invalid_recovery"),
+            ApiError::Conflict { .. } => (StatusCode::CONFLICT, "conflict"),
+            ApiError::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
+            ApiError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
+            ApiError::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
         }
     }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let (status, code) = self.parts();
         let body = match &self {
             ApiError::Conflict { epoch, version } => {
-                json!({ "error": self.code(), "epoch": epoch, "version": version })
+                json!({ "error": code, "epoch": epoch, "version": version })
             }
-            _ => json!({ "error": self.code() }),
+            _ => json!({ "error": code }),
         };
-        (self.status(), Json(body)).into_response()
+        (status, Json(body)).into_response()
     }
 }
 
@@ -89,8 +77,8 @@ mod tests {
             (ApiError::Internal, 500, "internal"),
         ];
         for (e, status, code) in cases {
-            assert_eq!(e.status().as_u16(), status);
-            assert_eq!(e.code(), code);
+            let (s, c) = e.parts();
+            assert_eq!((s.as_u16(), c), (status, code));
         }
     }
 }

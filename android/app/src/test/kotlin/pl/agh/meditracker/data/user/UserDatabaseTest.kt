@@ -14,10 +14,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import pl.agh.meditracker.core.AppContainer
 import pl.agh.meditracker.data.repository.MedicationRepository
+import pl.agh.meditracker.metformin
 import pl.agh.meditracker.model.DoseStatus
-import pl.agh.meditracker.model.DoseUnit
-import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
 import pl.agh.meditracker.reminder.TestApp
 import java.time.Clock
 import java.time.DayOfWeek
@@ -37,12 +35,8 @@ class UserDatabaseTest {
     private val clock = Clock.fixed(today.atTime(9, 0).atZone(zone).toInstant(), zone)
     private val morning = LocalTime.of(8, 0)
     private val evening = LocalTime.of(20, 0)
-    private val metformina = Medication(
-        name = "Metformina", strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-        manufacturer = "Producent", ean = "5901234123457", packageSize = "30 tabletek",
-        schedule = Schedule(1, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), listOf(morning, evening), today),
-        stock = 30, refillThreshold = 5,
-    )
+    private val metformina = metformin(today, listOf(morning, evening), setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))
+        .copy(manufacturer = "Producent", ean = "5901234123457", packageSize = "30 tabletek")
 
     @After fun close() = db.close()
 

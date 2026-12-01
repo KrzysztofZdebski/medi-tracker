@@ -33,15 +33,10 @@ class CatalogRepository(
     private val db = File(dir, "leki.sqlite")
     private val localVersion = File(dir, "version.json")
 
-    private fun localStan(): String? =
-        runCatching { JSONObject(localVersion.readText()).getString("stan_na_dzien") }.getOrNull()
-
-    // suma kontrolna pobranego pliku: katalog z tą samą datą stanu RPL może mieć inną zawartość (np. suplementy)
-    private fun localSha(): String? =
-        runCatching { JSONObject(localVersion.readText()).getString("sha256") }.getOrNull()
+    private fun local(key: String): String? = runCatching { JSONObject(localVersion.readText()).getString(key) }.getOrNull()
 
     // data stanu RPL lokalnego katalogu; null, dopóki pierwsza synchronizacja się nie uda
-    val asOf: String? get() = localStan()?.takeIf { db.exists() }
+    val asOf: String? get() = local("stan_na_dzien")?.takeIf { db.exists() }
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
@@ -59,7 +54,8 @@ class CatalogRepository(
         val versionText = vc.inputStream.use { it.readBytes() }.decodeToString()
         val remote = JSONObject(versionText)
         if (remote.getInt("schema") != SCHEMA) return@withContext CatalogSync.Unsupported
-        if (db.exists() && remote.getString("sha256") == localSha()) return@withContext CatalogSync.UpToDate
+        // suma kontrolna, nie data: katalog z tą samą datą stanu RPL może mieć inną zawartość (np. suplementy)
+        if (db.exists() && remote.getString("sha256") == local("sha256")) return@withContext CatalogSync.UpToDate
 
         val gc = open("$baseUrl/leki.sqlite.gz")
         if (gc.responseCode != 200) return@withContext CatalogSync.Failed
@@ -68,7 +64,7 @@ class CatalogRepository(
         DigestInputStream(GZIPInputStream(gc.inputStream), sha).use { input ->
             tmp.outputStream().use { input.copyTo(it) }
         }
-        val hash = sha.digest().joinToString("") { "%02x".format(it) }
+        val hash = sha.digest().toHexString()
         if (hash != remote.getString("sha256") || tmp.length() != remote.getLong("size")) {
             tmp.delete()
             return@withContext CatalogSync.Failed

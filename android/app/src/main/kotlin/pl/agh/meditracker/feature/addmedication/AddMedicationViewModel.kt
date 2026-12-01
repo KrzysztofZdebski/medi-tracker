@@ -23,13 +23,15 @@ import java.time.LocalTime
 
 enum class Step { Method, Ean, Recognizing, NotFound, LookupError, Found, Details, Dosage, Stock, Time, Date }
 
+/** Kroki rysowane przez ScannerFlow zamiast kreatora. */
+val scannerSteps = setOf(Step.Ean, Step.Recognizing, Step.NotFound, Step.LookupError)
+
 enum class Exit { Closed, Saved }
 
 data class AddMedicationUiState(
     val editingId: String? = null,
     val step: Step = Step.Method,
     val history: List<Step> = emptyList(),
-    val lookingUp: Boolean = false,
     val found: CatalogProduct? = null,
     val notFound: Boolean = false,
     val kind: MedicationKind = MedicationKind.Drug,
@@ -51,6 +53,8 @@ data class AddMedicationUiState(
     val editingTime: Int? = null,
     val editingEndDate: Boolean = false,
     val stock: Int = 30,
+    // zapas zmieniony ręcznie: powrót do danych leku nie nadpisuje go już podpowiedzią z opakowania
+    val stockEdited: Boolean = false,
     val threshold: String = "5",
     val discardDialog: Boolean = false,
     val exit: Exit? = null,
@@ -101,9 +105,9 @@ class AddMedicationViewModel(
         lookupJob?.cancel()
         _state.update { s ->
             when {
-                s.hasData && s.history.lastOrNull() == Step.Method && s.step !in setOf(Step.Ean, Step.Recognizing, Step.NotFound, Step.LookupError) -> s.copy(discardDialog = true)
+                s.hasData && s.history.lastOrNull() == Step.Method && s.step !in scannerSteps -> s.copy(discardDialog = true)
                 s.history.isEmpty() -> s.copy(exit = Exit.Closed)
-                else -> s.copy(step = s.history.last(), history = s.history.dropLast(1), lookingUp = false)
+                else -> s.copy(step = s.history.last(), history = s.history.dropLast(1))
             }
         }
     }
@@ -123,19 +127,18 @@ class AddMedicationViewModel(
     }
 
     fun lookup(input: String) {
-        if (!isEanInput(input) || _state.value.lookingUp) return
+        if (!isEanInput(input) || _state.value.step == Step.Recognizing) return
         val ean = eanOf(input)
-        _state.update { it.copy(lookingUp = true, step = Step.Recognizing, ean = ean, history = it.history + it.step) }
+        _state.update { it.copy(step = Step.Recognizing, ean = ean, history = it.history + it.step) }
         lookupJob = viewModelScope.launch {
             val product = try {
                 catalog.findByEan(ean)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                _state.update { it.copy(lookingUp = false, step = Step.LookupError) }
+                _state.update { it.copy(step = Step.LookupError) }
                 return@launch
             }
-            _state.update { it.copy(lookingUp = false) }
             if (product != null) {
                 val unit = unitForForm(product.form)
                 _state.update {
@@ -149,12 +152,13 @@ class AddMedicationViewModel(
                         form = product.form ?: unit.label.lowercase(),
                         manufacturer = product.manufacturer.orEmpty(),
                         packageSize = product.packageSize.orEmpty(),
+                        // nowy produkt: zapas znowu z jego opakowania
+                        stockEdited = false,
+                        step = Step.Found,
                     )
                 }
-                _state.update { it.copy(step = Step.Found) }
             } else {
-                _state.update { it.copy(found = null, notFound = true) }
-                _state.update { it.copy(step = Step.NotFound) }
+                _state.update { it.copy(found = null, notFound = true, step = Step.NotFound) }
             }
         }
     }
@@ -169,8 +173,6 @@ class AddMedicationViewModel(
             toDosage()
         }
     }
-
-    fun editFound() = go(Step.Details)
 
     fun updateDetails(
         name: String = _state.value.name,
@@ -208,7 +210,7 @@ class AddMedicationViewModel(
     }
 
     private fun toDosage() {
-        _state.update { it.copy(stock = initialStock(it.found?.packageCount, it.packageSize, it.kind)) }
+        _state.update { if (it.stockEdited) it else it.copy(stock = initialStock(it.found?.packageCount, it.packageSize, it.kind)) }
         go(Step.Dosage)
     }
 
@@ -276,7 +278,7 @@ class AddMedicationViewModel(
         _state.update { it.copy(exit = Exit.Saved) }
     }
 
-    fun changeStock(delta: Int) = _state.update { it.copy(stock = (it.stock + delta).coerceAtLeast(0)) }
+    fun changeStock(delta: Int) = _state.update { it.copy(stock = (it.stock + delta).coerceAtLeast(0), stockEdited = true) }
 
     fun setThreshold(value: String) = _state.update { it.copy(threshold = value.filter(Char::isDigit).take(4)) }
 

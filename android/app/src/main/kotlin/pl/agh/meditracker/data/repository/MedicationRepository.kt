@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import pl.agh.meditracker.data.user.RoomMedicationStore
 import pl.agh.meditracker.data.user.Snapshot
 import pl.agh.meditracker.data.user.SyncedSettings
 import pl.agh.meditracker.model.Dose
@@ -33,12 +34,21 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
-// Stan w pamięci (StateFlow dla UI) z zapisem do bazy: każda zmiana trafia do store po kolei, poza wątkiem UI.
-// Bez store (testy) repozytorium działa tylko w pamięci. [writeDispatcher] musi wykonywać jedno zadanie naraz
-// (testy podają dyspozytor z wirtualnym czasem).
+// Stan repozytorium wczytany z bazy przy starcie aplikacji.
+data class StoredState(
+    val medications: List<Medication> = emptyList(),
+    // wersje harmonogramu: od kiedy obowiązuje (LocalDateTime.MIN = od początku) i jaki jest
+    val schedules: Map<String, List<Pair<LocalDateTime, Schedule>>> = emptyMap(),
+    val logs: List<DoseLog> = emptyList(),
+    val history: List<HistoryEntry> = emptyList(),
+)
+
+// Stan w pamięci (StateFlow dla UI) z zapisem do bazy: każda zmiana trafia do store po kolei, poza wątkiem UI
+// (metody store są blokujące). Bez store (testy) repozytorium działa tylko w pamięci. [writeDispatcher] musi
+// wykonywać jedno zadanie naraz (testy podają dyspozytor z wirtualnym czasem).
 class MedicationRepository(
     private val clock: Clock = SystemZoneClock,
-    private val store: MedicationStore? = null,
+    private val store: RoomMedicationStore? = null,
     initial: StoredState = StoredState(),
     writeDispatcher: CoroutineDispatcher = serialIo(),
 ) {
@@ -89,7 +99,7 @@ class MedicationRepository(
 
     // Operacje na całej bazie idą tą samą kolejką co zapisy: wykonują się po wszystkich wcześniejszych
     // i przed późniejszymi, więc zaległy zapis nie wskrzesi starych wierszy.
-    private suspend fun <T> serialized(block: MedicationStore.() -> T): T {
+    private suspend fun <T> serialized(block: RoomMedicationStore.() -> T): T {
         val store = checkNotNull(store) { "Brak bazy" }
         return writes.async { store.block() }.await()
     }
@@ -106,7 +116,7 @@ class MedicationRepository(
         reload(StoredState())
     }
 
-    private fun persist(write: MedicationStore.() -> Unit) {
+    private fun persist(write: RoomMedicationStore.() -> Unit) {
         val store = store ?: return
         writes.launch {
             runCatching { store.write() }.onFailure { Log.e("MedicationRepository", "Zapis do bazy nie powiódł się", it) }
@@ -149,10 +159,8 @@ class MedicationRepository(
         return taken
     }
 
-    // „Cofnij”: lek wraca z tym samym id, harmonogramem, zapasem i miejscem na liście
-    fun restore(id: String): Medication? = restoreAll(listOf(id)).firstOrNull()
-
-    // Przywraca leki usunięte w tej sesji (po przeładowaniu bazy, np. przywróceniu kopii, nie ma już czego cofać).
+    // „Cofnij”: leki usunięte w tej sesji wracają z tym samym id, harmonogramem, zapasem i miejscem na liście
+    // (po przeładowaniu bazy, np. przywróceniu kopii, nie ma już czego cofać).
     // Lek, który jest już na liście, zostaje pominięty. Zwraca przywrócone leki.
     fun restoreAll(ids: Collection<String>): List<Medication> {
         val wanted = ids.toSet()

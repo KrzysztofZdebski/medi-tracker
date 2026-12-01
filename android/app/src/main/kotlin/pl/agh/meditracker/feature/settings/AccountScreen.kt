@@ -1,14 +1,12 @@
 package pl.agh.meditracker.feature.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,16 +101,13 @@ fun AccountContent(
 ) {
     val colors = MaterialTheme.colorScheme
     AuthLayout("Moje konto", "Twoje konto", "Dane logowania do mediTracker.", onBack) {
-        Surface(
-            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
+        OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ADRES E-MAIL", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(email, style = MaterialTheme.typography.titleLarge)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // ozdobna: obok jest tekst „Adres potwierdzony”
-                    DesignIcon(R.raw.design_check_20, 20.dp, tint = colors.primary)
+                    DesignIcon(R.drawable.design_check_20, 20.dp, tint = colors.primary)
                     Text("Adres potwierdzony", style = MaterialTheme.typography.bodyMedium, color = colors.primary)
                 }
                 BackupStatus(status, zone, onRetryUpload, onOpenConflict)

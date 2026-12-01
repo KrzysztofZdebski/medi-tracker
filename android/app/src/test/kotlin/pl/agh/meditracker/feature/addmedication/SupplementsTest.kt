@@ -28,7 +28,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.data.catalog.CatalogRepository
 import pl.agh.meditracker.data.catalog.CatalogRow
 import pl.agh.meditracker.data.catalog.buildCatalog
@@ -50,8 +49,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = Application::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class)
 class SupplementsTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val tmp = TemporaryFolder()
@@ -193,6 +191,29 @@ class SupplementsTest {
         compose.onNodeWithText("Suplement").performScrollTo().performClick()
         compose.waitForIdle()
         assertTrue(model.state.value.detailsErrors?.strength == null)
+    }
+
+    @Test fun stockSetByHandSurvivesGoingBackToDetails() {
+        val model = AddMedicationViewModel(repository, catalog())
+        model.addManually()
+        model.updateDetails(name = "Apap", strength = "500 mg", packageSize = "20 tabl.")
+        model.submitDetails()
+        // dopóki nikt nie ruszył zapasu, podpowiedź idzie za wielkością opakowania
+        assertEquals(20, model.state.value.stock)
+        model.back()
+        model.updateDetails(packageSize = "12 tabl.")
+        model.submitDetails()
+        assertEquals(12, model.state.value.stock)
+        model.submitDosage()
+        repeat(9) { model.changeStock(-1) }
+        // Wstecz do danych leku i znowu do przodu nie nadpisuje wpisanego zapasu
+        model.back()
+        model.back()
+        assertEquals(Step.Details, model.state.value.step)
+        model.submitDetails()
+        model.submitDosage()
+        assertEquals(Step.Stock, model.state.value.step)
+        assertEquals(3, model.state.value.stock)
     }
 
     @Test fun editingKeepsAndCanChangeKind() {

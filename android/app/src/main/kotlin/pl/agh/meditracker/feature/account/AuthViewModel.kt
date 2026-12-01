@@ -3,11 +3,8 @@ package pl.agh.meditracker.feature.account
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
+import pl.agh.meditracker.core.BusyViewModel
 import pl.agh.meditracker.data.account.AccountRepository
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.data.account.api.ApiError
@@ -34,12 +31,7 @@ internal fun ApiError.toAuthError() = when (this) {
 class AuthViewModel(
     private val account: AccountRepository,
     private val afterLogin: suspend () -> Unit,
-) : ViewModel() {
-    var busy by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<AuthError?>(null)
-        private set
-
+) : BusyViewModel<AuthError>(AuthError.Server) {
     /** Krótka informacja po udanej akcji pomocniczej, np. ponownym wysłaniu kodu. */
     var notice by mutableStateOf<String?>(null)
         private set
@@ -61,22 +53,9 @@ class AuthViewModel(
         notice = null
     }
 
-    private fun launchOp(block: suspend () -> Unit) {
-        if (busy) return
-        busy = true
-        error = null
-        notice = null
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = AuthError.Server
-            } finally {
-                busy = false
-            }
-        }
+    override fun launchOp(onException: () -> Unit, block: suspend () -> Unit) {
+        if (!busy) notice = null
+        super.launchOp(onException, block)
     }
 
     private inline fun <T> ApiResult<T>.ifOk(onOk: (T) -> Unit) {

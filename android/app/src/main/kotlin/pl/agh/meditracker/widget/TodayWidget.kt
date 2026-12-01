@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetProvider
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
@@ -16,8 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import pl.agh.meditracker.MainActivity
 import pl.agh.meditracker.R
+import pl.agh.meditracker.launcherIntent
 import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.data.repository.MedicationRepository
 import pl.agh.meditracker.feature.today.dueTime
@@ -55,11 +54,7 @@ private val Dose.label get() = "${medication.name} ${medication.strength}".trim(
 
 fun renderTodayWidget(context: Context, state: TodayWidgetState): RemoteViews =
     RemoteViews(context.packageName, R.layout.widget_today).apply {
-        val open = Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
+        setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0, launcherIntent(context), PendingIntent.FLAG_IMMUTABLE))
         setTextViewText(
             R.id.widget_progress,
             if (state.total == 0) "Brak dawek" else "${state.taken} z ${state.total} przyjęte",

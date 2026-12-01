@@ -89,48 +89,17 @@ fun MedicationsScreen(
     DisposableEffect(Unit) {
         onDispose { latest?.let(viewModel::clearRemoval) }
     }
-    MedicationsContent(
-        state = state,
-        justAdded = justAdded,
-        snackbar = snackbar,
-        onAddMedication = onAddMedication,
-        onOpenToday = onOpenToday,
-        onOpenMedication = onOpenMedication,
-        onNotifications = onNotifications,
-        onRemove = viewModel::remove,
-        onToggle = viewModel::toggle,
-        onSelectAll = viewModel::selectAll,
-        onClearSelection = viewModel::clearSelection,
-        onRemoveSelected = viewModel::removeSelected,
-    )
-}
-
-@Composable
-fun MedicationsContent(
-    state: MedicationsUiState,
-    justAdded: Boolean,
-    snackbar: SnackbarHostState,
-    onAddMedication: () -> Unit,
-    onOpenToday: () -> Unit,
-    onOpenMedication: (String) -> Unit,
-    onNotifications: () -> Unit,
-    onRemove: (String) -> Unit,
-    onToggle: (String) -> Unit,
-    onSelectAll: () -> Unit,
-    onClearSelection: () -> Unit,
-    onRemoveSelected: () -> Unit,
-) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     val selecting = state.selecting
     val motion = AppMotion.current
     // Wstecz w trybie zaznaczania tylko go zamyka
-    BackHandler(enabled = selecting, onBack = onClearSelection)
+    BackHandler(enabled = selecting, onBack = viewModel::clearSelection)
     Scaffold(
         topBar = {
             if (selecting) {
-                AppTopBar("Zaznaczono: ${state.selected.size}", onClose = onClearSelection, actions = {
-                    IconButton(onClick = onSelectAll) { DesignIcon(R.raw.design_list_checks_24, 24.dp, "Zaznacz wszystkie") }
-                    IconButton(onClick = { confirming = true }) { DesignIcon(R.raw.design_trash_2_24, 24.dp, "Usuń zaznaczone") }
+                AppTopBar("Zaznaczono: ${state.selected.size}", onClose = viewModel::clearSelection, actions = {
+                    IconButton(onClick = viewModel::selectAll) { DesignIcon(R.drawable.design_list_checks_24, 24.dp, "Zaznacz wszystkie") }
+                    IconButton(onClick = { confirming = true }) { DesignIcon(R.drawable.design_trash_2_24, 24.dp, "Usuń zaznaczone") }
                 })
             } else {
                 AppTopBar("Moje leki", actions = { NotificationsAction(onClick = onNotifications) })
@@ -144,7 +113,7 @@ fun MedicationsContent(
             when {
                 state.loading -> Unit
                 state.items.isEmpty() -> EmptyState(
-                    icon = R.raw.design_box_20,
+                    icon = R.drawable.design_box_20,
                     title = "Twoja apteczka\nw jednym miejscu",
                     message = "Zeskanuj opakowanie lub wpisz dane leku. Potem ustaw dawkowanie i zapas.",
                     actionText = "+ Dodaj lek",
@@ -171,7 +140,7 @@ fun MedicationsContent(
                         SwipeToDelete(
                             enabled = !selecting,
                             restoreCount = state.restoreCount,
-                            onDelete = { onRemove(item.id) },
+                            onDelete = { viewModel.remove(item.id) },
                             // jak na Dzisiaj: animateItem, ale bez animacji przy „Usuń animacje”
                             modifier = itemMotion(motion),
                         ) {
@@ -183,13 +152,13 @@ fun MedicationsContent(
                                 stockLevel = item.stockLevel,
                                 stockProgress = item.stockProgress,
                                 daysText = item.daysText,
-                                onClick = { if (selecting) onToggle(item.id) else onOpenMedication(item.id) },
+                                onClick = { if (selecting) viewModel.toggle(item.id) else onOpenMedication(item.id) },
                                 selected = if (selecting) item.id in state.selected else null,
-                                onLongClick = { onToggle(item.id) },
-                                icon = if (item.supplement) R.raw.design_leaf_24 else R.raw.design_pill_24,
+                                onLongClick = { viewModel.toggle(item.id) },
+                                icon = if (item.supplement) R.drawable.design_leaf_24 else R.drawable.design_pill_24,
                                 // alternatywa dla przesunięcia: akcja „Usuń” w menu czytnika ekranu
                                 modifier = if (selecting) Modifier else Modifier.semantics {
-                                    customActions = listOf(CustomAccessibilityAction("Usuń") { onRemove(item.id); true })
+                                    customActions = listOf(CustomAccessibilityAction("Usuń") { viewModel.remove(item.id); true })
                                 },
                             )
                         }
@@ -211,7 +180,7 @@ fun MedicationsContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             PrimaryButton("Anuluj", { confirming = false })
-            DestructiveButton(if (one) "Usuń lek" else "Usuń leki", { confirming = false; onRemoveSelected() })
+            DestructiveButton(if (one) "Usuń lek" else "Usuń leki", { confirming = false; viewModel.removeSelected() })
         }
     }
 }
@@ -259,7 +228,7 @@ private fun SwipeToDelete(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DesignIcon(R.raw.design_trash_2_24, 24.dp, tint = colors.onError)
+                    DesignIcon(R.drawable.design_trash_2_24, 24.dp, tint = colors.onError)
                     Text("Usuń", style = MaterialTheme.typography.labelLarge, color = colors.onError)
                 }
             }

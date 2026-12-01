@@ -12,6 +12,7 @@ import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.data.account.api.Credentials
 import pl.agh.meditracker.data.account.api.RegisterRequest
+import pl.agh.meditracker.data.account.api.getOrElse
 import pl.agh.meditracker.data.account.crypto.KdfParams
 import pl.agh.meditracker.data.account.crypto.PasswordKeys
 import pl.agh.meditracker.data.account.crypto.RecoveryCode
@@ -30,11 +31,6 @@ sealed interface AccountState {
     data class ShowRecoveryCode(val email: String, val code: RecoveryCode) : AccountState
     data class LoggedIn(val email: String, val userId: String) : AccountState
     data class SessionExpired(val email: String) : AccountState
-}
-
-/** Niezweryfikowane konto nie może się zalogować (R10), więc po logowaniu jest tylko jeden wariant. */
-sealed interface LoginNext {
-    data class Ready(val backupVersion: Long?) : LoginNext
 }
 
 data class Session(val token: String, val userId: String, val dek: ByteArray, val epoch: Long) {
@@ -90,8 +86,7 @@ class AccountRepository(
 
     private fun fromStore(): AccountState {
         store.pending?.let { p ->
-            p.dek.fill(0)
-            p.authKey?.fill(0)
+            p.wipe()
             return when (p.stage) {
                 PendingRegistration.Stage.Verify -> AccountState.AwaitingVerification(p.email)
                 PendingRegistration.Stage.ShowRecoveryCode -> AccountState.ShowRecoveryCode(p.email, p.recoveryCode)
@@ -147,10 +142,7 @@ class AccountRepository(
         val p = store.pending?.takeIf { it.stage == PendingRegistration.Stage.Verify && it.authKey != null }
             ?: return ApiResult.Err(ApiError.InvalidInput)
         try {
-            val r = when (val result = api.verify(p.email, code.trim(), p.authKey!!)) {
-                is ApiResult.Err -> return result
-                is ApiResult.Ok -> result.value
-            }
+            val r = api.verify(p.email, code.trim(), p.authKey!!).getOrElse { return it }
             // DEK i kod zostają (zaszyfrowane) do potwierdzenia „Zapisałem kod”; klucz auth już niepotrzebny.
             // Świeże konto nie ma kopii, więc dane z telefonu od razu należą do niego.
             val next = p.copy(stage = PendingRegistration.Stage.ShowRecoveryCode, authKey = null)
@@ -162,16 +154,14 @@ class AccountRepository(
             _state.value = AccountState.ShowRecoveryCode(p.email, p.recoveryCode)
             ApiResult.Ok(Unit)
         } finally {
-            p.dek.fill(0)
-            p.authKey?.fill(0)
+            p.wipe()
         }
     }
 
     suspend fun resendCode(): ApiResult<Unit> = mutex.withLock {
         val p = store.pending?.takeIf { it.stage == PendingRegistration.Stage.Verify }
             ?: return ApiResult.Err(ApiError.InvalidInput)
-        p.dek.fill(0)
-        p.authKey?.fill(0)
+        p.wipe()
         api.resendVerify(p.email)
     }
 
@@ -179,8 +169,7 @@ class AccountRepository(
     suspend fun cancelRegistration() {
         mutex.withLock {
             val p = store.pending?.takeIf { it.stage == PendingRegistration.Stage.Verify } ?: return
-            p.dek.fill(0)
-            p.authKey?.fill(0)
+            p.wipe()
             store.pending = null
             _state.value = fromStore()
         }
@@ -189,7 +178,7 @@ class AccountRepository(
     suspend fun acknowledgeRecoveryCode() {
         mutex.withLock {
             val p = store.pending?.takeIf { it.stage == PendingRegistration.Stage.ShowRecoveryCode } ?: return
-            p.dek.fill(0)
+            p.wipe()
             // R6: pierwsza kopia (spec §6.1.7) czeka na BackupSync; najpierw flagi, potem pending, więc zabicie
             // procesu w środku najwyżej pokaże kod jeszcze raz
             store.backupVersion = null
@@ -200,17 +189,11 @@ class AccountRepository(
     }
 
     /** Nie przejmuje danych na telefonie: do decyzji „przywróć / zachowaj” [decisionPending] jest true (R17). */
-    suspend fun login(email: String, password: CharArray): ApiResult<LoginNext.Ready> = password.locked {
+    suspend fun login(email: String, password: CharArray): ApiResult<Unit> = password.locked {
         val normalized = normalize(email)
-        val keys = when (val k = keysFromServer(normalized, password)) {
-            is ApiResult.Err -> return k
-            is ApiResult.Ok -> k.value
-        }
+        val keys = keysFromServer(normalized, password).getOrElse { return it }
         try {
-            val r = when (val result = api.login(normalized, keys.authKey)) {
-                is ApiResult.Err -> return result
-                is ApiResult.Ok -> result.value
-            }
+            val r = api.login(normalized, keys.authKey).getOrElse { return it }
             val dek = try {
                 unwrap(keys.kek, r.slot1)
             } catch (e: WrongKeyException) {
@@ -229,7 +212,7 @@ class AccountRepository(
             )
             dek.fill(0)
             _state.value = AccountState.LoggedIn(normalized, r.userId)
-            ApiResult.Ok(LoginNext.Ready(r.backupVersion))
+            ApiResult.Ok(Unit)
         } finally {
             keys.wipe()
         }
@@ -259,10 +242,7 @@ class AccountRepository(
             try {
                 if (new.size < MIN_PASSWORD) return ApiResult.Err(ApiError.InvalidInput)
                 val email = store.email ?: return ApiResult.Err(ApiError.Unauthorized)
-                val oldKeys = when (val k = keysFromServer(email, old)) {
-                    is ApiResult.Err -> return k
-                    is ApiResult.Ok -> k.value
-                }
+                val oldKeys = keysFromServer(email, old).getOrElse { return it }
                 val salt = randomBytes(SALT_LEN)
                 val newKeys = derive(new, salt, kdf)
                 try {
@@ -376,10 +356,7 @@ class AccountRepository(
         val s = session() ?: return ApiResult.Err(ApiError.Unauthorized)
         try {
             val email = store.email ?: return ApiResult.Err(ApiError.Unauthorized)
-            val keys = when (val k = keysFromServer(email, password)) {
-                is ApiResult.Err -> return k
-                is ApiResult.Ok -> k.value
-            }
+            val keys = keysFromServer(email, password).getOrElse { return it }
             try {
                 authed(s.token, api.deleteAccount(s.token, keys.authKey)).also {
                     if (it is ApiResult.Ok) {
@@ -448,10 +425,7 @@ class AccountRepository(
 
     // prelogin, sprawdzenie parametrów (R14), dopiero potem Argon2
     private suspend fun keysFromServer(email: String, password: CharArray): ApiResult<PasswordKeys> {
-        val pre = when (val result = api.prelogin(email)) {
-            is ApiResult.Err -> return result
-            is ApiResult.Ok -> result.value
-        }
+        val pre = api.prelogin(email).getOrElse { return it }
         if (!kdfBounds.accepts(pre.kdf)) return ApiResult.Err(ApiError.Server)
         return ApiResult.Ok(derive(password, pre.salt, pre.kdf))
     }

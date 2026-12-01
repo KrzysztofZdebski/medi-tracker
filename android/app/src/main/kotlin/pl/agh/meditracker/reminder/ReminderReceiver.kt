@@ -13,8 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import pl.agh.meditracker.MainActivity
 import pl.agh.meditracker.R
+import pl.agh.meditracker.launcherIntent
 import pl.agh.meditracker.core.AppContainer
 import pl.agh.meditracker.core.MediTrackerApp
 import pl.agh.meditracker.data.notifications.NotificationController
@@ -74,10 +74,6 @@ class ReminderReceiver : BroadcastReceiver() {
         val reminder = reminderFor(dose, dose.date.atTime(dose.time))
         val med = dose.medication
         NotificationController(context).ensureChannel()
-        val open = Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         val builder = NotificationCompat.Builder(context, NotificationController.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(reminder.title)
@@ -86,7 +82,7 @@ class ReminderReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .addExtras(Bundle().apply { putString(EXTRA_MEDICATION_ID, med.id) })
-            .setContentIntent(PendingIntent.getActivity(context, code, open, PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(PendingIntent.getActivity(context, code, launcherIntent(context), PendingIntent.FLAG_IMMUTABLE))
         if (med.stock >= med.schedule.doseQty) builder.addAction(0, "Przyjęte", pendingAction(context, ACTION_TAKE, reminder))
         else builder.setSubText("Brak zapasu")
         builder.addAction(0, "Odłóż ${(context.applicationContext as MediTrackerApp).container.settings.snoozeMinutes} min", pendingAction(context, ACTION_SNOOZE, reminder))

@@ -8,12 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import pl.agh.meditracker.core.BusyViewModel
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
+import pl.agh.meditracker.feature.account.AuthError
+import pl.agh.meditracker.feature.account.AuthErrorAlert
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
 import pl.agh.meditracker.ui.components.AppBottomSheet
@@ -22,32 +21,17 @@ import pl.agh.meditracker.ui.components.DestructiveButton
 import pl.agh.meditracker.ui.components.SecondaryButton
 
 /** Usuwanie konta (spec §6.7): hasło potwierdza zamiar; dane na telefonie zostają. */
-class DeleteAccountViewModel(private val delete: suspend (CharArray) -> ApiResult<Unit>) : ViewModel() {
-    var busy by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<ApiError?>(null)
-        private set
-
+class DeleteAccountViewModel(private val delete: suspend (CharArray) -> ApiResult<Unit>) : BusyViewModel<ApiError>(ApiError.Server) {
     fun reset() {
         if (!busy) error = null
     }
 
     fun delete(password: CharArray, onDone: () -> Unit) {
         if (busy) return password.fill(' ')
-        busy = true
-        error = null
-        viewModelScope.launch {
-            try {
-                when (val result = delete(password)) {
-                    is ApiResult.Ok -> onDone()
-                    is ApiResult.Err -> error = result.error
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = ApiError.Server
-            } finally {
-                busy = false
+        launchOp {
+            when (val result = delete(password)) {
+                is ApiResult.Ok -> onDone()
+                is ApiResult.Err -> error = result.error
             }
         }
     }
@@ -65,9 +49,8 @@ fun DeleteAccountSheet(viewModel: DeleteAccountViewModel, onDone: () -> Unit, on
         )
         when (error) {
             null, ApiError.InvalidCredentials -> Unit
-            ApiError.Network -> AppAlert("Brak połączenia", "Sprawdź połączenie z internetem i spróbuj ponownie.", AlertTone.Error)
             ApiError.Unauthorized -> AppAlert("Sesja wygasła", "Zaloguj się ponownie, aby usunąć konto.", AlertTone.Error)
-            else -> AppAlert("Coś poszło nie tak", "Spróbuj ponownie za chwilę.", AlertTone.Error)
+            else -> AuthErrorAlert(if (error == ApiError.Network) AuthError.Network else AuthError.Server)
         }
         AppTextField(
             password, { password = it }, "Hasło", Modifier,

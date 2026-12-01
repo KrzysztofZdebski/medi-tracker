@@ -12,6 +12,4 @@ object SystemZoneClock : Clock() {
     override fun withZone(zone: ZoneId): Clock = system(zone)
 
     override fun instant(): Instant = Instant.now()
-
-    override fun millis(): Long = System.currentTimeMillis()
 }

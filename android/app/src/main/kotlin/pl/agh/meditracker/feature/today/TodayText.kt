@@ -1,5 +1,6 @@
 package pl.agh.meditracker.feature.today
 
+import pl.agh.meditracker.feature.addmedication.formatTime
 import pl.agh.meditracker.model.Dose
 import pl.agh.meditracker.model.DoseStatus
 import java.time.Duration
@@ -11,7 +12,6 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("pl"))
-private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 val Dose.dueTime: LocalTime get() = if (status == DoseStatus.Snoozed) snoozedUntil ?: time else time
 // odłożenie po północy przechodzi na następny dzień (jak w reminder/Reminders.kt)
@@ -34,9 +34,9 @@ fun dateCaption(date: LocalDate): String = dateFormat.format(date).replaceFirstC
 
 fun daysText(days: Int): String = "$days ${plural(days.toLong(), "dzień", "dni", "dni")}"
 
-fun LocalTime.hhmm(): String = timeFormat.format(this)
+fun LocalTime.hhmm(): String = formatTime(this)
 
-private fun plural(n: Long, one: String, few: String, many: String): String = when {
+fun plural(n: Long, one: String, few: String, many: String): String = when {
     n == 1L -> one
     n % 10 in 2..4 && n % 100 !in 12..14 -> few
     else -> many

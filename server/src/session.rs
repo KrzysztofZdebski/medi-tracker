@@ -25,10 +25,9 @@ impl FromRequestParts<AppState> for Session {
         let token_hash = hash_secret(token.as_bytes());
         let now = (state.clock)();
         let row = sqlx::query(
-            "UPDATE sessions SET last_used_at = ?, expires_at = ?
+            "UPDATE sessions SET expires_at = ?
              WHERE token_hash = ? AND expires_at >= ? RETURNING user_id",
         )
-        .bind(now)
         .bind(now + SESSION_TTL_SECS)
         .bind(token_hash.to_vec())
         .bind(now)

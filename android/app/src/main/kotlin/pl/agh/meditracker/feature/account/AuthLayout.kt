@@ -1,15 +1,10 @@
 package pl.agh.meditracker.feature.account
 
-import androidx.annotation.RawRes
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
-import pl.agh.meditracker.ui.components.AppTopBar
 import pl.agh.meditracker.ui.components.IconBadge
+import pl.agh.meditracker.ui.components.ScreenColumn
 
 /** Układ formularzy z Figmy (U01, U02, U03, U05…): pasek z tytułem, mała ikona z nazwą aplikacji, nagłówek, treść. */
 @Composable
@@ -31,25 +26,19 @@ internal fun AuthLayout(
     headline: String,
     body: String?,
     onBack: (() -> Unit)?,
-    @RawRes icon: Int = R.raw.design_user_24,
+    @DrawableRes icon: Int = R.drawable.design_user_24,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        AppTopBar(title = title, onBack = onBack)
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconBadge(icon, size = 40.dp)
-                Text("mediTracker", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            Text(headline, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            if (body != null) {
-                Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            content()
+    ScreenColumn(title, onBack, PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconBadge(icon, size = 40.dp)
+            Text("mediTracker", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         }
+        Text(headline, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        if (body != null) {
+            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        content()
     }
 }
 
@@ -69,6 +58,12 @@ internal fun AuthErrorAlert(error: AuthError, modifier: Modifier = Modifier) {
 }
 
 internal const val MIN_PASSWORD = 10
+
+internal fun passwordError(attempted: Boolean, password: String) =
+    if (attempted && password.length < MIN_PASSWORD) "Hasło musi mieć co najmniej $MIN_PASSWORD znaków." else null
+
+internal fun repeatError(attempted: Boolean, password: String, repeat: String) =
+    if (attempted && password != repeat) "Hasła muszą być identyczne." else null
 
 private val EMAIL_SHAPE = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 

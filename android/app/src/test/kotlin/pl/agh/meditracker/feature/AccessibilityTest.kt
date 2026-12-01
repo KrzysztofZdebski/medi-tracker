@@ -20,7 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.R
 import pl.agh.meditracker.feature.history.HistoryContent
 import pl.agh.meditracker.feature.history.HistoryUiState
@@ -38,8 +37,7 @@ import java.time.LocalTime
 
 // Semantyka dla TalkBack: nagłówki, opisy przycisków z ikoną, scalone karty, stany i regiony na żywo.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = Application::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class)
 class AccessibilityTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val date = LocalDate.now()

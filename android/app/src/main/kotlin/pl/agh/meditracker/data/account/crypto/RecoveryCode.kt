@@ -1,5 +1,7 @@
 package pl.agh.meditracker.data.account.crypto
 
+import java.math.BigInteger
+
 // Kod odzyskiwania: 130 losowych bitów jako 26 znaków Crockford base32 (big-endian), np. K7QM-3VXA-…
 // `bytes` to ta sama wartość w 17 bajtach (najstarsze 6 bitów zawsze zerowe) – wejście HKDF w recoveryKeys.
 class RecoveryCode private constructor(val bytes: ByteArray) {
@@ -16,8 +18,7 @@ class RecoveryCode private constructor(val bytes: ByteArray) {
     companion object {
         private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
         private const val CHARS = 26
-        private const val BYTES = 17
-        private const val PAD_BITS = BYTES * 8 - CHARS * 5 // 6 zerowych bitów na początku bajtu 0
+        private const val BYTES = 17 // 136 bitów: 6 zerowych na początku bajtu 0, potem 26 znaków po 5 bitów
 
         fun generate(): RecoveryCode {
             val bytes = randomBytes(BYTES)
@@ -36,31 +37,14 @@ class RecoveryCode private constructor(val bytes: ByteArray) {
                         else -> it
                     }
                 }
-            if (chars.size != CHARS) return null
-            val bytes = ByteArray(BYTES)
-            chars.forEachIndexed { i, c ->
-                val v = ALPHABET.indexOf(c)
-                if (v < 0) return null
-                for (b in 0 until 5) {
-                    if ((v shr (4 - b)) and 1 == 1) {
-                        val bit = PAD_BITS + i * 5 + b
-                        bytes[bit / 8] = (bytes[bit / 8].toInt() or (0x80 ushr (bit % 8))).toByte()
-                    }
-                }
-            }
-            // 26 znaków to dokładnie 130 bitów, więc każdy poprawny napis mieści się w zakresie
-            return RecoveryCode(bytes)
+            if (chars.size != CHARS || chars.any { it !in ALPHABET }) return null
+            // Liczba o podstawie 32 w cyfrach Javy (0-9a-v). 26 znaków to dokładnie 130 bitów, więc każdy poprawny
+            // napis mieści się w 17 bajtach; toByteArray daje najkrótszy zapis, stąd dopełnienie zerami z lewej.
+            val raw = BigInteger(String(CharArray(CHARS) { Character.forDigit(ALPHABET.indexOf(chars[it]), 32) }), 32).toByteArray()
+            return RecoveryCode(ByteArray(BYTES).also { raw.copyInto(it, BYTES - raw.size) })
         }
 
-        private fun encode(bytes: ByteArray): String = buildString(CHARS) {
-            for (i in 0 until CHARS) {
-                var v = 0
-                for (b in 0 until 5) {
-                    val bit = PAD_BITS + i * 5 + b
-                    v = (v shl 1) or ((bytes[bit / 8].toInt() shr (7 - bit % 8)) and 1)
-                }
-                append(ALPHABET[v])
-            }
-        }
+        private fun encode(bytes: ByteArray): String =
+            BigInteger(1, bytes).toString(32).padStart(CHARS, '0').map { ALPHABET[Character.digit(it, 32)] }.joinToString("")
     }
 }

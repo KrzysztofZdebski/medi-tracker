@@ -17,13 +17,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import pl.agh.meditracker.data.repository.MedicationRepository
+import pl.agh.meditracker.metformin
 import pl.agh.meditracker.data.settings.SettingsStore
 import pl.agh.meditracker.model.DoseStatus
-import pl.agh.meditracker.model.DoseUnit
-import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
 import java.time.Clock
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -41,12 +38,6 @@ class CalendarSyncTest {
     private val repository = MedicationRepository(clock)
     private var granted = true
 
-    private val metformin = Medication(
-        name = "Metformina", strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-        schedule = Schedule(1, DayOfWeek.entries.toSet(), listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)), today),
-        stock = 30, refillThreshold = 5,
-    )
-
     private fun TestScope.startSync() = CalendarSync(app, repository, settings, gateway, clock, StandardTestDispatcher(testScheduler)) { granted }
         .also { it.start(backgroundScope) }
 
@@ -56,7 +47,7 @@ class CalendarSyncTest {
     }
 
     @Test fun followsRepositoryAndSettings() = runTest {
-        val med = repository.add(metformin)
+        val med = repository.add(metformin(today))
         startSync()
         settle()
         assertTrue("wyłączony eksport niczego nie dodaje", gateway.rows.isEmpty())
@@ -86,7 +77,7 @@ class CalendarSyncTest {
     }
 
     @Test fun turningOffDeletesEventsAndOwnCalendar() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         startSync()
         settle()
@@ -102,7 +93,7 @@ class CalendarSyncTest {
     }
 
     @Test fun savedMappingKeepsSyncIdempotentAcrossRestarts() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         startSync()
         settle()
@@ -115,7 +106,7 @@ class CalendarSyncTest {
     }
 
     @Test fun chosenCalendarReceivesEventsAndOwnCalendarIsRemoved() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         startSync()
         settle()
@@ -136,7 +127,7 @@ class CalendarSyncTest {
 
     // kalendarz „mediTracker” usunięty poza aplikacją: zapisane mapowanie nie może blokować dodania wydarzeń od nowa
     @Test fun eventsAreRecreatedWhenOwnCalendarDisappeared() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         startSync()
         settle()
@@ -149,7 +140,7 @@ class CalendarSyncTest {
     }
 
     @Test fun revokedPermissionDisablesExportWithoutCrashing() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         granted = false
         startSync()
@@ -159,7 +150,7 @@ class CalendarSyncTest {
     }
 
     @Test fun securityExceptionFromProviderDisablesExport() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         gateway.denied = true
         startSync()
@@ -168,7 +159,7 @@ class CalendarSyncTest {
     }
 
     @Test fun deleteAllRemovesEverythingAndTurnsExportOff() = runTest {
-        repository.add(metformin)
+        repository.add(metformin(today))
         settings.calendarEnabled = true
         val sync = startSync()
         settle()

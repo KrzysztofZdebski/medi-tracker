@@ -11,14 +11,13 @@ Plik SQLite z lekami ludzkimi z RPL, które da się zeskanować, czyli mają GTI
 
 `version.json`:
 ```json
-{ "schema": 1, "stan_na_dzien": "2026-10-16", "sha256": "…", "size": 13475840, "produkty_off": 24000, "off_stan": "2026-11-27" }
+{ "schema": 1, "stan_na_dzien": "2026-10-16", "sha256": "…", "size": 13475840 }
 ```
 - `sha256` i `size` dotyczą pliku **po rozpakowaniu**.
-- `schema` to wersja schematu; zapisana jest też w bazie jako `PRAGMA user_version`. Dodanie suplementów nie zmieniło schematu (te same tabele i kolumny), więc zostaje `1`.
-- `produkty_off` to liczba suplementów z OFF w pliku (0, gdy build poszedł bez OFF).
-- `off_stan` to data (UTC) pliku cache z suplementami, z którego zbudowano katalog, albo `brak`. To data wyciągu z OFF, nie data buildu, więc bywa starsza o do kilku dni. Stare aplikacje nieznane pola ignorują.
+- `schema` to wersja schematu. Zmienia się tylko wtedy, gdy wydane aplikacje nie poradzą sobie z nowym plikiem. Dodanie suplementów ani usunięcie tabel i kolumn, których aplikacja nie czyta, tego nie wymagało, więc zostaje `1`.
+- To, czy w pliku są suplementy z OFF i ile ich jest, widać w logu builda (`… suplementów z OFF`) oraz w samej bazie (`SELECT count(*) FROM kod WHERE zrodlo = 'off'`).
 
-Rozmiar (stan na 2026-10-16): 13,5 MB, a po gzipie 3,8 MB. Zawiera 19 062 produkty, 67 917 opakowań i 68 393 kody (w tym 476 zagranicznych ze zgód Prezesa URPL).
+Rozmiar (stan na 2026-10-16, jeszcze z tabelami `atc` i `substancja`): 13,5 MB, a po gzipie 3,8 MB. Zawiera 19 062 produkty, 67 917 opakowań i 68 393 kody (w tym 476 zagranicznych ze zgód Prezesa URPL).
 
 ## Jak aplikacja ma aktualizować
 
@@ -30,19 +29,17 @@ Rozmiar (stan na 2026-10-16): 13,5 MB, a po gzipie 3,8 MB. Zawiera 19 062 produk
    - dopiero wtedy podmienić plik.
 4. Jeśli `schema` jest wyższy niż obsługiwany, nic nie robić: stara aplikacja zostaje na starym katalogu.
 
-**Katalog trzymać w osobnej bazie niż dane użytkownika**, żeby podmiana pliku nie mogła dotknąć historii przyjęć. Z danych użytkownika odwołujemy się do katalogu przez `opakowanie.id` / `produkt.id` (stabilne ID z RPL).
+**Katalog trzymać w osobnej bazie niż dane użytkownika**, żeby podmiana pliku nie mogła dotknąć historii przyjęć. `opakowanie.id` i `produkt.id` to stabilne ID z RPL.
 
 ## Schemat
 
-Pełna definicja jest w [`catalog/build.py`](../catalog/build.py) (`SCHEMA`). Znaczenie pól źródłowych opisuje [rpl.md](rpl.md).
+Pełna definicja jest w [`catalog/build.py`](../catalog/build.py) (`SCHEMA`). Znaczenie pól źródłowych opisuje [rpl.md](rpl.md). Katalog zawiera tylko to, co czyta aplikacja (jedno zapytanie w `CatalogRepository.findByEan`), plus atrybucję licencyjną. Kody ATC, substancje czynne, nazwa powszechna, procedura, linki do ulotki i ChPL, kategoria dostępności, jednostka i numer EU **nie są** już zapisywane; gdy aplikacja zacznie ich potrzebować, trzeba je przywrócić w `build.py`.
 
 | Tabela | Klucz | Zawartość |
 |---|---|---|
-| `meta` | `key` | `stan_na_dzien`, `zrodlo` (do wyświetlenia w aplikacji, wymóg licencji CC BY i ODbL), a gdy są suplementy: `off_stan`, `produkty_off` |
-| `produkt` | `id` = wewnętrzne ID RPL (suplementy OFF: ujemne) | nazwa, nazwa powszechna, moc, postać, podmiot, procedura, linki do ulotki i ChPL |
-| `atc` | (`produkt_id`, `kod`) | kody ATC |
-| `substancja` | — | substancje czynne z ilością jako tekst („4 mg/5 ml”) |
-| `opakowanie` | `id` = ID opakowania w RPL | zawartość jako tekst, `ilosc` + `jednostka` (ile sztuk w środku; wypełnione w 98%, NULL dla zestawów), kategoria dostępności, `skasowane`, `numer_eu` |
+| `meta` | `key` | `stan_na_dzien`, `zrodlo` (do wyświetlenia w aplikacji, wymóg licencji CC BY i ODbL) |
+| `produkt` | `id` = wewnętrzne ID RPL (suplementy OFF: ujemne) | `nazwa`, `moc`, `postac`, `podmiot` |
+| `opakowanie` | `id` = ID opakowania w RPL | `produkt_id`, `zawartosc` jako tekst, `ilosc` (ile sztuk w środku; NULL dla zestawów), `skasowane` |
 | `kod` | (`gtin`, `opakowanie_id`) | GTIN-14 → opakowanie; `zrodlo` = `rpl`, `zgoda_prezesa` albo `off` |
 
 Skan pudełka:
@@ -59,23 +56,20 @@ Co jest odfiltrowane, a co zostawione:
 - odfiltrowane: leki weterynaryjne i opakowania bez GTIN;
 - zostawione: opakowania wykreślone (`skasowane = 1`), bo użytkownik może mieć stare pudełko.
 
-**Room:** przy `createFromAsset` / `createFromFile` Room porównuje schemat pliku z encjami. Typy (`INTEGER`/`TEXT`/`REAL`) i `NOT NULL` w encjach muszą dokładnie odpowiadać `SCHEMA`.
-
 ### Suplementy z Open Food Facts (`zrodlo = 'off'`)
 
 Suplementy to produkty z OFF z kategorią dokładnie `en:dietary-supplements`, wybrane przez [`catalog/off.py`](../catalog/off.py) z nocnego zrzutu `en.openfoodfacts.org.products.csv.gz` (~1,5 GB). `build.py` dokleja je do tych samych tabel:
 
 | Tabela | Wartości dla suplementu |
 |---|---|
-| `produkt` | `id = -GTIN14` (**ujemne**, nie koliduje z dodatnimi ID z RPL), `nazwa` (z `product_name`, w razie braku `generic_name`, potem marka), `podmiot` = marka (pierwsza z `brands`), `postac` zgadnięta z nazwy i ilości (`Kapsułki`, `Tabletki`, `Żelki`, `Proszek`, `Krople`, `Płyn`, albo NULL), `procedura = 'OFF'`, reszta (`moc`, `nazwa_powszechna`, linki) NULL |
-| `opakowanie` | `id = produkt_id = -GTIN14`, `zawartosc` = pole `quantity` z OFF (albo `''`), `ilosc`/`jednostka` tylko gdy `quantity` mówi „60 capsules”, „30 tabs” itp. (`kaps.`, `tabl.`, `żelki`), `skasowane = 0`, `kategoria` NULL |
+| `produkt` | `id = -GTIN14` (**ujemne**, nie koliduje z dodatnimi ID z RPL), `nazwa` (z `product_name`, w razie braku `generic_name`, potem marka), `podmiot` = marka (pierwsza z `brands`), `postac` zgadnięta z nazwy i ilości (`Kapsułki`, `Tabletki`, `Żelki`, `Proszek`, `Krople`, `Płyn`, albo NULL), `moc` NULL |
+| `opakowanie` | `id = produkt_id = -GTIN14`, `zawartosc` = pole `quantity` z OFF (albo `''`), `ilosc` tylko gdy `quantity` mówi „60 capsules”, „30 tabs” itp., `skasowane = 0` |
 | `kod` | (`gtin14`, `-GTIN14`, `'off'`) |
 
-- Brak `atc` i `substancja` dla suplementów.
 - Aplikacja nie może zakładać, że `produkt.id` i `opakowanie.id` są dodatnie. ID są stabilne, bo wynikają z GTIN.
 - GTIN już obecny w `kod` z RPL jest pomijany: lek ma pierwszeństwo.
 - Z OFF odrzucane są kody nienumeryczne lub o długości spoza 8–14 cyfr, z błędną cyfrą kontrolną GS1, same zera, oraz produkty bez żadnej nazwy. Kody są dopełniane zerami do 14 cyfr.
-- Nazwy i marki to dane wpisywane przez społeczność OFF: bywają błędne lub w obcym języku. Są **niezweryfikowane**, a w UI warto je odróżnić od leków (np. po `procedura = 'OFF'`).
+- Nazwy i marki to dane wpisywane przez społeczność OFF: bywają błędne lub w obcym języku. Są **niezweryfikowane**, a w UI warto je odróżnić od leków (po `kod.zrodlo = 'off'`).
 
 **Licencja.** Dane OFF są na licencji ODbL 1.0, a ich zawartość na DbCL. Plik katalogu zawiera te dane, więc w tej części podlega ODbL (udostępnianie na tych samych warunkach i wymóg atrybucji). `meta.zrodlo` zawiera obie atrybucje i aplikacja ma ją wyświetlać (np. w „O aplikacji”):
 ```
@@ -91,16 +85,16 @@ Rejestr Produktów Leczniczych, URPL / Centrum e-Zdrowia, licencja CC BY 4.0; su
 
 ## Pipeline
 
-Katalog buduje kontener `catalog` na kryzys-server (`docker compose`, szczegóły w [`server/README.md`](../server/README.md)). Uruchamia się codziennie około 05:17 UTC, a przy starcie kontenera tylko gdy brak `version.json` albo ustawiono zmienną `BUILD_ON_START` (dowolna niepusta wartość; wymusza build przy **każdym** starcie, więc ustawiać na czas wdrożenia, np. `BUILD_ON_START=1 docker compose -p meditracker up -d --build catalog`). Kolejne kroki:
+Katalog buduje kontener `catalog` na kryzys-server (`docker compose`, szczegóły w [`server/README.md`](../server/README.md)). Uruchamia się codziennie około 05:17 UTC, a przy starcie kontenera tylko gdy brak `version.json` (wymuszenie builda: `docker exec meditracker-catalog-1 rm /catalog/version.json && docker restart meditracker-catalog-1`). Kolejne kroki:
 1. Test `catalog/test_build.py`.
 2. Odświeżenie cache suplementów (best effort, patrz niżej).
 3. Pobranie `overall.xml`.
-4. `build.py` (z cache OFF, jeśli plik istnieje).
+4. `build.py` (z cache OFF; gdy pliku nie ma, `build.py` ostrzega i buduje sam RPL).
 5. Publikacja do katalogu serwowanego pod `/catalog`: najpierw baza, potem `version.json`.
 
 Logi: `docker logs meditracker-catalog-1`.
 
-**Cache OFF.** Zrzut ma ~1,5 GB, więc nie pobieramy go codziennie. Wynik `off.py` (mały TSV `off-supplements.tsv`) leży w osobnym wolumenie `meditracker-catalog-cache` pod `/cache`, żeby nie był publicznie dostępny (serwer wystawia tylko `/catalog`). Jeśli plik ma mniej niż 7 dni, nic się nie pobiera. W przeciwnym razie kontener pobiera zrzut do `/tmp`, uruchamia `off.py`, przenosi wynik do `/cache` i sprząta `/tmp`. Błąd odświeżenia nie przerywa builda (`OFF refresh failed, using previous cache if any`): używany jest poprzedni cache, a bez niego publikowany jest sam RPL.
+**Cache OFF.** Zrzut ma ~1,5 GB, więc nie pobieramy go codziennie. Wynik `off.py` (mały TSV `off-supplements.tsv`) leży w osobnym wolumenie `meditracker-catalog-cache` pod `/cache`, żeby nie był publicznie dostępny (serwer wystawia tylko `/catalog`). Jeśli plik ma mniej niż 7 dni, nic się nie pobiera. W przeciwnym razie kontener pobiera zrzut do `/tmp`, uruchamia `off.py`, który zapisuje wynik w `/cache` (plik tymczasowy i atomowa podmiana), i sprząta `/tmp`. Błąd odświeżenia nie przerywa builda (`OFF refresh failed, using previous cache if any`): używany jest poprzedni cache, a bez niego publikowany jest sam RPL.
 
 Zabezpieczenia:
 - Jeśli eksport ma mniej niż 15 000 produktów RPL (ucięty albo zepsuty plik), build kończy się błędem i nic nie jest publikowane. Suplementy do tego progu nie wchodzą.
@@ -120,7 +114,7 @@ Komendy kontrolne (serwer):
 ```bash
 docker logs meditracker-catalog-1 | tail -30
 docker exec meditracker-catalog-1 ls -l /cache /catalog
-curl -s https://kryzys-server.tail9dde62.ts.net:10000/catalog/version.json     # produkty_off, off_stan
+curl -s https://kryzys-server.tail9dde62.ts.net:10000/catalog/version.json
 curl -s https://kryzys-server.tail9dde62.ts.net:10000/catalog/off-supplements.tsv -o /dev/null -w '%{http_code}\n'   # ma być 404
 ```
 Po pobraniu `leki.sqlite.gz` i rozpakowaniu:

@@ -1,9 +1,8 @@
 package pl.agh.meditracker.feature.settings
 
-import android.content.Context
-import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -12,11 +11,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import pl.agh.meditracker.core.BusyViewModel
 import pl.agh.meditracker.core.appViewModel
-import pl.agh.meditracker.data.account.AfterLogin
+import pl.agh.meditracker.data.account.NeedsChoice
 import pl.agh.meditracker.data.account.BackupSync
 import pl.agh.meditracker.data.account.SyncStatus
 import pl.agh.meditracker.data.account.api.ApiError
@@ -30,14 +29,10 @@ import pl.agh.meditracker.ui.theme.MotionVisibility
  * Wybór po konflikcie 409 (spec §6.3.3): to samo pytanie co po logowaniu, ale bez blokowania. Jeden egzemplarz na
  * aktywność, żeby baner, ekran "Moje konto" i [ConflictChoiceHost] pokazywały ten sam arkusz.
  */
-class ConflictChoiceViewModel(private val backup: BackupSync) : ViewModel() {
+class ConflictChoiceViewModel(private val backup: BackupSync) : BusyViewModel<ApiError>(ApiError.Server) {
     val status = backup.status
 
     var open by mutableStateOf(false)
-        private set
-    var busy by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<ApiError?>(null)
         private set
 
     // Konflikt kończy się też poza arkuszem (wylogowanie, utrata sesji, rozstrzygnięcie gdzie indziej). Stan arkusza nie
@@ -68,19 +63,10 @@ class ConflictChoiceViewModel(private val backup: BackupSync) : ViewModel() {
         viewModelScope.launch { backup.upload() }
     }
 
-    fun choose(restore: Boolean) {
-        if (busy) return
-        busy = true
-        error = null
-        viewModelScope.launch {
-            try {
-                when (val result = backup.resolve(restore)) {
-                    is ApiResult.Ok -> open = false
-                    is ApiResult.Err -> error = result.error
-                }
-            } finally {
-                busy = false
-            }
+    fun choose(restore: Boolean) = launchOp {
+        when (val result = backup.resolve(restore)) {
+            is ApiResult.Ok -> open = false
+            is ApiResult.Err -> error = result.error
         }
     }
 }
@@ -104,10 +90,7 @@ fun SyncConflictBannerContent(modifier: Modifier = Modifier, onOpen: () -> Unit)
 }
 
 /** Wybór po konflikcie: zawsze "kopia na koncie istnieje" (inny telefon ją zapisał albo przejął konto). */
-@Composable
-fun ConflictChoiceSheet(busy: Boolean, error: ApiError?, onLater: () -> Unit, onChoose: (restore: Boolean) -> Unit) {
-    RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = false, accountHasBackup = true), busy, error, onLater, onChoose)
-}
+val conflictChoice = NeedsChoice(fromOtherAccount = false, accountHasBackup = true)
 
 /** Arkusz konfliktu nad całą aplikacją; otwierają go baner i "Moje konto". */
 @Composable
@@ -116,7 +99,7 @@ fun ConflictChoiceHost() {
     val status by viewModel.status.collectAsState()
     // po rozstrzygnięciu (albo wylogowaniu) konflikt znika, a arkusz razem z nim
     if (viewModel.open && status is SyncStatus.Conflict) {
-        ConflictChoiceSheet(viewModel.busy, viewModel.error, viewModel::dismiss, viewModel::choose)
+        RestoreChoiceSheet(conflictChoice, viewModel.busy, viewModel.error, viewModel::dismiss, viewModel::choose)
     }
 }
 
@@ -125,11 +108,4 @@ fun ConflictChoiceHost() {
  * nawigacji mają własne ViewModelStoreOwnery. Stąd właściciel z zakresu aktywności.
  */
 @Composable
-internal fun activityViewModelOwner(): ViewModelStoreOwner {
-    var context: Context = LocalContext.current
-    while (context is ContextWrapper) {
-        if (context is ViewModelStoreOwner) return context
-        context = context.baseContext
-    }
-    error("Brak aktywności w kontekście")
-}
+internal fun activityViewModelOwner(): ViewModelStoreOwner = LocalActivity.current as ComponentActivity

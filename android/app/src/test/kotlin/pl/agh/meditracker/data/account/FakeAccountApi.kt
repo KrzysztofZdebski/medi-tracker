@@ -6,7 +6,6 @@ import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.data.account.api.Credentials
 import pl.agh.meditracker.data.account.api.LoginResult
 import pl.agh.meditracker.data.account.api.Prelogin
-import pl.agh.meditracker.data.account.api.PutOutcome
 import pl.agh.meditracker.data.account.api.RegisterRequest
 import pl.agh.meditracker.data.account.api.RemoteBackup
 import pl.agh.meditracker.data.account.api.ResetVerify
@@ -152,7 +151,7 @@ class FakeAccountApi : AccountApi {
         a.epoch++
         val token = newToken()
         sessions[token] = a.userId
-        ApiResult.Ok(LoginResult(token, a.userId, a.slot1, a.epoch, a.version))
+        ApiResult.Ok(LoginResult(token, a.userId, a.slot1, a.epoch))
     }
 
     override suspend fun logout(token: String) = serve("logout") {
@@ -219,19 +218,17 @@ class FakeAccountApi : AccountApi {
         }
 
     override suspend fun getBackup(token: String) = authed("getBackup", token) { a ->
-        ApiResult.Ok(RemoteBackup(a.version, a.epoch, a.blob))
+        ApiResult.Ok(RemoteBackup(a.version, a.blob))
     }
 
     override suspend fun putBackup(token: String, epoch: Long, baseVersion: Long?, blob: EncryptedBlob) =
-        authed<PutOutcome>("putBackup", token) { a ->
+        authed<Long>("putBackup", token) { a ->
             if (blob.ciphertext.size > 5 * 1024 * 1024) return@authed ApiResult.Err(ApiError.TooLarge)
-            if (epoch != a.epoch || baseVersion != a.version) {
-                return@authed ApiResult.Ok(PutOutcome.Conflict(a.epoch, a.version))
-            }
+            if (epoch != a.epoch || baseVersion != a.version) return@authed ApiResult.Err(ApiError.Conflict)
             val version = (a.version ?: 0) + 1
             a.version = version
             a.blob = blob
-            ApiResult.Ok(PutOutcome.Saved(version))
+            ApiResult.Ok(version)
         }
 
     override suspend fun takeover(token: String) = authed("takeover", token) { a ->

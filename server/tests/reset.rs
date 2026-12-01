@@ -1,32 +1,13 @@
 mod common;
 
 use axum::http::StatusCode;
-use base64::{engine::general_purpose::STANDARD, Engine};
+use common::{b64, kdf, put_body, reg_body, KEY, T0};
 use serde_json::{json, Value};
 
 const EMAIL: &str = "a@example.com";
 
-fn b64(bytes: &[u8]) -> String {
-    STANDARD.encode(bytes)
-}
-
-fn kdf() -> Value {
-    json!({"m": 65536, "t": 3, "p": 1})
-}
-
 async fn login_with(app: &common::TestApp, key: &[u8]) -> StatusCode {
-    app.post_json("/auth/login", json!({"email": EMAIL, "auth_key": b64(key)}), None)
-        .await
-        .0
-}
-
-fn last_code(app: &common::TestApp) -> String {
-    let body = app.mailer.sent.lock().unwrap().last().unwrap().2.clone();
-    let chars: Vec<char> = body.chars().collect();
-    chars
-        .windows(6)
-        .find_map(|w| w.iter().all(|c| c.is_ascii_digit()).then(|| w.iter().collect()))
-        .expect("no code in mail")
+    app.login(EMAIL, key).await.0
 }
 
 /// Runs request + verify; returns (reset_token, slot2).
@@ -35,7 +16,7 @@ async fn reset_token(app: &common::TestApp) -> (String, String) {
     let (status, _) = app.post_json("/auth/reset/request", json!({"email": EMAIL}), None).await;
     assert_eq!(status, StatusCode::ACCEPTED);
     app.wait_mails(before + 1).await;
-    let code = last_code(app);
+    let code = app.last_code();
     let (status, body) = app
         .post_json("/auth/reset/verify", json!({"email": EMAIL, "code": code}), None)
         .await;
@@ -57,10 +38,6 @@ fn complete_body(token: &str, recovery: &[u8], new_key: &[u8]) -> Value {
     })
 }
 
-fn put_body(epoch: i64, base: Option<i64>, ct: &[u8]) -> Value {
-    json!({"epoch": epoch, "base_version": base, "nonce": b64(&[9u8; 12]), "ciphertext": b64(ct)})
-}
-
 async fn setup() -> common::TestApp {
     let app = common::spawn().await;
     common::register_verified(&app, EMAIL).await;
@@ -80,7 +57,7 @@ async fn change_password_swaps_credentials_and_revokes_other_sessions() {
         .post_json(
             "/auth/password",
             json!({
-                "old_auth_key": b64(&[2u8; 32]),
+                "old_auth_key": b64(KEY),
                 "salt_pw": b64(&[21u8; 16]),
                 "kdf": kdf(),
                 "auth_key": b64(&[22u8; 32]),
@@ -91,14 +68,8 @@ async fn change_password_swaps_credentials_and_revokes_other_sessions() {
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    assert_eq!(login_with(&app, &[2u8; 32]).await, StatusCode::UNAUTHORIZED);
-    let (status, body) = app
-        .post_json(
-            "/auth/login",
-            json!({"email": EMAIL, "auth_key": b64(&[22u8; 32])}),
-            None,
-        )
-        .await;
+    assert_eq!(login_with(&app, KEY).await, StatusCode::UNAUTHORIZED);
+    let (status, body) = app.login(EMAIL, &[22u8; 32]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["slot1"], b64(&[23u8; 60]));
     let (_, pre) = app.post_json("/auth/prelogin", json!({"email": EMAIL}), None).await;
@@ -134,7 +105,7 @@ async fn change_password_wrong_old_key_is_401() {
         .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body, json!({"error": "invalid_credentials"}));
-    assert_eq!(login_with(&app, &[2u8; 32]).await, StatusCode::OK);
+    assert_eq!(login_with(&app, KEY).await, StatusCode::OK);
 }
 
 #[tokio::test]
@@ -158,20 +129,10 @@ async fn reset_request_unknown_and_known_identical() {
 #[tokio::test]
 async fn reset_request_for_unverified_account_sends_no_mail() {
     let app = common::spawn().await;
-    let (status, _) = app
-        .post_json(
-            "/auth/register",
-            json!({
-                "email": EMAIL, "kdf": kdf(), "salt_pw": b64(&[1u8; 16]),
-                "auth_key": b64(&[2u8; 32]), "slot1": b64(&[3u8; 60]),
-                "slot2": b64(&[4u8; 60]), "recovery_auth": b64(&[5u8; 32]),
-            }),
-            None,
-        )
-        .await;
+    let (status, _) = app.post_json("/auth/register", reg_body(EMAIL, KEY), None).await;
     assert_eq!(status, StatusCode::ACCEPTED);
     app.wait_mails(1).await;
-    let code = last_code(&app);
+    let code = app.last_code();
     let (status, _) = app.post_json("/auth/reset/request", json!({"email": EMAIL}), None).await;
     assert_eq!(status, StatusCode::ACCEPTED);
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
@@ -197,7 +158,7 @@ async fn reset_verify_wrong_unknown_and_exhausted_codes_are_identical_400() {
     let app = setup().await;
     app.post_json("/auth/reset/request", json!({"email": EMAIL}), None).await;
     app.wait_mails(2).await;
-    let code = last_code(&app);
+    let code = app.last_code();
     let wrong = if code == "000000" { "111111" } else { "000000" };
     let expected = (StatusCode::BAD_REQUEST, json!({"error": "invalid_code"}));
     let unknown = app
@@ -230,7 +191,7 @@ async fn reset_complete_requires_recovery_auth() {
         .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body, json!({"error": "invalid_recovery"}));
-    assert_eq!(login_with(&app, &[2u8; 32]).await, StatusCode::OK);
+    assert_eq!(login_with(&app, KEY).await, StatusCode::OK);
     assert_eq!(login_with(&app, &[22u8; 32]).await, StatusCode::UNAUTHORIZED);
 
     // The token survives a wrong recovery proof.
@@ -238,14 +199,8 @@ async fn reset_complete_requires_recovery_auth() {
         .post_json("/auth/reset/complete", complete_body(&reset, &[5u8; 32], &[22u8; 32]), None)
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert_eq!(login_with(&app, &[2u8; 32]).await, StatusCode::UNAUTHORIZED);
-    let (status, login) = app
-        .post_json(
-            "/auth/login",
-            json!({"email": EMAIL, "auth_key": b64(&[22u8; 32])}),
-            None,
-        )
-        .await;
+    assert_eq!(login_with(&app, KEY).await, StatusCode::UNAUTHORIZED);
+    let (status, login) = app.login(EMAIL, &[22u8; 32]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(login["slot1"], b64(&[12u8; 60]));
 
@@ -267,7 +222,7 @@ async fn reset_complete_requires_recovery_auth() {
 async fn reset_token_expires_after_15_minutes() {
     let app = setup().await;
     let (reset, _) = reset_token(&app).await;
-    app.set_time(1_700_000_000 + 15 * 60 + 1);
+    app.set_time(T0 + 15 * 60 + 1);
     let (status, body) = app
         .post_json("/auth/reset/complete", complete_body(&reset, &[5u8; 32], &[22u8; 32]), None)
         .await;
@@ -309,16 +264,10 @@ async fn reset_wipe_replaces_slots_and_deletes_blob_but_keeps_version_counter() 
     assert_eq!(status, StatusCode::NO_CONTENT);
 
     // Old credentials and sessions are gone; new ones work.
-    assert_eq!(login_with(&app, &[2u8; 32]).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(login_with(&app, KEY).await, StatusCode::UNAUTHORIZED);
     let (status, _) = app.get("/backup", Some(&token)).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    let (status, login) = app
-        .post_json(
-            "/auth/login",
-            json!({"email": EMAIL, "auth_key": b64(&[32u8; 32])}),
-            None,
-        )
-        .await;
+    let (status, login) = app.login(EMAIL, &[32u8; 32]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(login["slot1"], b64(&[33u8; 60]));
     let new_token = login["token"].as_str().unwrap();
@@ -328,7 +277,6 @@ async fn reset_wipe_replaces_slots_and_deletes_blob_but_keeps_version_counter() 
     assert_eq!(got["version"], 3);
     assert!(got["ciphertext"].is_null());
     assert!(got["nonce"].is_null());
-    assert!(got["updated_at"].is_null());
 
     let (status, body) = app
         .put("/backup", put_body(new_epoch, Some(3), b"fresh"), Some(new_token))
@@ -373,9 +321,7 @@ async fn wipe_bumps_epoch_so_old_device_put_conflicts() {
     assert_eq!(status, StatusCode::NO_CONTENT);
 
     // The wipe itself consumed one epoch; login then takes the next.
-    let (status, login) = app
-        .post_json("/auth/login", json!({"email": EMAIL, "auth_key": b64(&[32u8; 32])}), None)
-        .await;
+    let (status, login) = app.login(EMAIL, &[32u8; 32]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(login["epoch"].as_i64().unwrap(), epoch + 2);
     let new_token = login["token"].as_str().unwrap();

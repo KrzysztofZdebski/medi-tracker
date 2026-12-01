@@ -1,5 +1,6 @@
 package pl.agh.meditracker.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -27,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.annotation.RawRes
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -99,7 +99,7 @@ fun DoseCard(
             val pending = status == DoseStatus.Pending
             DoseAction(
                 text = if (pending) "Przyjmij" else style.label,
-                icon = if (pending) R.raw.design_check_20 else style.icon,
+                icon = if (pending) R.drawable.design_check_20 else style.icon,
                 container = if (pending) colors.primary else style.container,
                 content = if (pending) colors.onPrimary else style.content,
                 onClick = if (pending) onTake else null,
@@ -133,7 +133,7 @@ private fun StatusBadge(status: DoseStatus) {
 }
 
 @Composable
-private fun DoseAction(text: String, @RawRes icon: Int, container: Color, content: Color, onClick: (() -> Unit)?, onClickLabel: String? = null) {
+private fun DoseAction(text: String, @DrawableRes icon: Int, container: Color, content: Color, onClick: (() -> Unit)?, onClickLabel: String? = null) {
     val motion = AppMotion.current
     val containerColor by animateColorAsState(container, motion.spec(), label = "tłoAkcji")
     val contentColor by animateColorAsState(content, motion.spec(), label = "treśćAkcji")
@@ -169,7 +169,7 @@ fun MedicationCard(
     selected: Boolean? = null,
     // długie przytrzymanie (wejście w tryb zaznaczania); null = brak
     onLongClick: (() -> Unit)? = null,
-    @RawRes icon: Int = R.raw.design_pill_24,
+    @DrawableRes icon: Int = R.drawable.design_pill_24,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
@@ -205,7 +205,7 @@ fun MedicationCard(
                 }
                 // stan zaznaczenia czyta czytnik ekranu z semantyki karty, pole wyboru jest tylko obrazkiem
                 if (selected != null) Checkbox(checked = selected, onCheckedChange = null)
-                else DesignIcon(R.raw.design_chevron_20, 20.dp, tint = colors.onSurfaceVariant)
+                else DesignIcon(R.drawable.design_chevron_20, 20.dp, tint = colors.onSurfaceVariant)
             }
             Text(scheduleText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             StockIndicator(stockText, stockLevel, stockProgress, daysText)

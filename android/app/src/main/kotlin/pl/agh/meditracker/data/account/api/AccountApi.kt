@@ -8,6 +8,12 @@ sealed interface ApiResult<out T> {
     data class Err(val error: ApiError) : ApiResult<Nothing>
 }
 
+/** Wartość albo wyjście z funkcji wołającej: `api.login(...).getOrElse { return it }`. */
+inline fun <T> ApiResult<T>.getOrElse(onErr: (ApiResult.Err) -> Nothing): T = when (this) {
+    is ApiResult.Ok -> value
+    is ApiResult.Err -> onErr(this)
+}
+
 /**
  * Błędy zmapowane z kodu `error` w odpowiedzi serwera; brak sieci to [Network]. [UnreadableBackup] powstaje tylko
  * na telefonie: konto nie ma kopii albo nie da się jej odszyfrować ani odczytać (dane lokalne zostają bez zmian).
@@ -17,13 +23,7 @@ enum class ApiError {
     InvalidRecovery, Conflict, TooLarge, RateLimited, Server, UnreadableBackup
 }
 
-class LoginResult(
-    val token: String,
-    val userId: String,
-    val slot1: ByteArray,
-    val epoch: Long,
-    val backupVersion: Long?,
-)
+class LoginResult(val token: String, val userId: String, val slot1: ByteArray, val epoch: Long)
 
 class VerifyResult(val token: String, val userId: String, val epoch: Long)
 
@@ -32,14 +32,7 @@ class Prelogin(val salt: ByteArray, val kdf: KdfParams)
 class ResetVerify(val resetToken: String, val slot2: ByteArray)
 
 /** `blob` jest null, gdy serwer nie ma szyfrogramu (nawet jeśli `version` nie jest null, np. po wipe). */
-class RemoteBackup(val version: Long?, val epoch: Long, val blob: EncryptedBlob?)
-
-data class PutResult(val version: Long)
-
-sealed interface PutOutcome {
-    data class Saved(val version: Long) : PutOutcome
-    data class Conflict(val epoch: Long, val version: Long?) : PutOutcome
-}
+class RemoteBackup(val version: Long?, val blob: EncryptedBlob?)
 
 class Credentials(val salt: ByteArray, val kdf: KdfParams, val authKey: ByteArray, val slot1: ByteArray)
 
@@ -70,7 +63,9 @@ interface AccountApi {
     ): ApiResult<Unit>
 
     suspend fun getBackup(token: String): ApiResult<RemoteBackup>
-    suspend fun putBackup(token: String, epoch: Long, baseVersion: Long?, blob: EncryptedBlob): ApiResult<PutOutcome>
+
+    /** Zwraca nową wersję kopii; [ApiError.Conflict] (409), gdy [epoch] albo [baseVersion] nie zgadza się z serwerem. */
+    suspend fun putBackup(token: String, epoch: Long, baseVersion: Long?, blob: EncryptedBlob): ApiResult<Long>
 
     /** Zwraca (epoch, version). */
     suspend fun takeover(token: String): ApiResult<Pair<Long, Long?>>

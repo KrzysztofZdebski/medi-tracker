@@ -5,7 +5,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.agh.meditracker.model.DoseStatus
@@ -62,13 +61,13 @@ class MedicationRepositoryTest {
         // dziennik i historia zostają (historia odwołuje się do usuniętego leku)
         assertEquals(history, repo.history.value)
 
-        assertEquals(med.id, repo.restore(med.id)?.id)
+        assertEquals(listOf(med.id), repo.restoreAll(listOf(med.id)).map { it.id })
         assertEquals(meds, repo.medications.value)
         assertEquals(doses, repo.dosesFor(today).first() to repo.dosesFor(future).first())
         assertEquals(2, repo.dosesFor(future).first().first { it.medication.id == med.id }.medication.schedule.doseQty)
         assertEquals(history, repo.history.value)
         // drugie „Cofnij” niczego nie dubluje
-        assertNull(repo.restore(med.id))
+        assertTrue(repo.restoreAll(listOf(med.id)).isEmpty())
         assertEquals(meds, repo.medications.value)
     }
 
@@ -88,7 +87,7 @@ class MedicationRepositoryTest {
         // cofnięcie w innej kolejności niż usuwanie i tak odtwarza pierwotny porządek
         assertEquals(setOf("B", "D"), repo.restoreAll(listOf(ids[1], ids[3])).map { it.name }.toSet())
         assertEquals(listOf("B", "C", "D", "E"), names())
-        repo.restore(ids[0])
+        repo.restoreAll(listOf(ids[0]))
         assertEquals(listOf("Metformina", "B", "C", "D", "E"), names())
         // stan początkowy + po jednej emisji na każde usunięcie i przywrócenie
         assertEquals(5, seen.size)

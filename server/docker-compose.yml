@@ -9,7 +9,6 @@ services:
     environment:
       DATABASE_URL: sqlite:///data/meditracker.db
       CATALOG_DIR: /catalog
-      PUBLIC_URL: https://kryzys-server.tail9dde62.ts.net:10000
     volumes:
       - meditracker-data:/data
       - meditracker-catalog:/catalog:ro
@@ -19,8 +18,6 @@ services:
     build:
       context: ..
       dockerfile: server/catalog-job/Dockerfile
-    environment:
-      BUILD_ON_START: ${BUILD_ON_START:-}
     volumes:
       - meditracker-catalog:/catalog
       - meditracker-catalog-cache:/cache

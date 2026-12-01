@@ -1,4 +1,4 @@
-use axum::{body::Bytes, extract::State, http::StatusCode, routing::post, Json, Router};
+use axum::{body::Bytes, extract::State, http::StatusCode, Json};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -14,14 +14,6 @@ use crate::{
 };
 
 const PURPOSE: &str = "verify";
-const UNVERIFIED_TTL_SECS: i64 = 24 * 3600;
-
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/auth/register", post(register))
-        .route("/auth/verify", post(verify))
-        .route("/auth/verify/resend", post(resend))
-}
 
 #[derive(Deserialize)]
 struct RegisterReq {
@@ -46,11 +38,11 @@ struct ResendReq {
     email: String,
 }
 
-fn accepted() -> (StatusCode, Json<Value>) {
+pub(super) fn accepted() -> (StatusCode, Json<Value>) {
     (StatusCode::ACCEPTED, Json(json!({})))
 }
 
-async fn register(
+pub(super) async fn register(
     State(state): State<AppState>,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
@@ -128,7 +120,10 @@ async fn register(
     Ok(accepted())
 }
 
-async fn verify(State(state): State<AppState>, body: Bytes) -> Result<Json<Value>, ApiError> {
+pub(super) async fn verify(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
     let req: VerifyReq = parse_json(&body)?;
     let email = normalize_email(&req.email);
     let now = (state.clock)();
@@ -172,7 +167,7 @@ async fn verify(State(state): State<AppState>, body: Bytes) -> Result<Json<Value
     Ok(Json(json!({"token": token, "user_id": user_id, "epoch": epoch})))
 }
 
-async fn resend(
+pub(super) async fn resend(
     State(state): State<AppState>,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
@@ -190,13 +185,4 @@ async fn resend(
         issue_code(&state, &user_id, PURPOSE, &email).await?;
     }
     Ok(accepted())
-}
-
-/// Deletes accounts that never verified their email within 24 h (codes cascade).
-pub async fn purge_unverified(state: &AppState, now: i64) -> Result<u64, ApiError> {
-    let res = sqlx::query("DELETE FROM users WHERE email_verified_at IS NULL AND created_at < ?")
-        .bind(now - UNVERIFIED_TTL_SECS)
-        .execute(&state.db)
-        .await?;
-    Ok(res.rows_affected())
 }

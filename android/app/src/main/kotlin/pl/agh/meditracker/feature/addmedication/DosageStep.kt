@@ -44,7 +44,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             onValueChange = {},
             label = "Częstotliwość",
             onClick = { frequencyPicker = true },
-            trailingIcon = R.raw.design_chevron_down_24,
+            trailingIcon = R.drawable.design_chevron_down_24,
         )
         Text("Dni przyjmowania", style = typography.bodyLarge)
         DaySelector(state.days, viewModel::toggleDay)
@@ -72,7 +72,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             onValueChange = {},
             label = "Data rozpoczęcia",
             onClick = { viewModel.editDate(end = false) },
-            trailingIcon = R.raw.design_calendar_days_24,
+            trailingIcon = R.drawable.design_calendar_days_24,
         )
         AppTextField(
             value = state.endDate?.let(::formatDate).orEmpty(),
@@ -80,7 +80,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             label = "Data zakończenia · opcjonalnie",
             placeholder = "Bez daty zakończenia",
             onClick = { viewModel.editDate(end = true) },
-            trailingIcon = R.raw.design_calendar_days_24,
+            trailingIcon = R.drawable.design_calendar_days_24,
         )
         PrimaryButton(if (state.editingId != null) "Zapisz zmiany" else "Dalej · zapas", viewModel::submitDosage)
     }

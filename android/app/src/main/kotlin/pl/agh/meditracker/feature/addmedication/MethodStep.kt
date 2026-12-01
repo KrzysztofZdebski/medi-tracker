@@ -27,7 +27,7 @@ fun MethodStep(viewModel: AddMedicationViewModel) {
     val context = LocalContext.current
     StepColumn {
         Caption("Wybierz sposób dodania")
-        IconBadge(R.raw.design_barcode_44, size = 88.dp, modifier = Modifier.padding(top = 8.dp))
+        IconBadge(R.drawable.design_barcode_44, size = 88.dp, modifier = Modifier.padding(top = 8.dp))
         Text("Szybciej z kodem", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         Text(
             "Zeskanuj kod kreskowy EAN z opakowania, aby wyszukać dane leku lub suplementu.",
@@ -38,12 +38,12 @@ fun MethodStep(viewModel: AddMedicationViewModel) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Polecany sposób", style = MaterialTheme.typography.labelMedium, color = colors.primary)
                 // ozdobna: ten sam sposób opisuje tekst pod spodem
-                DesignIcon(R.raw.design_barcode_44, 36.dp, tint = colors.primary)
+                DesignIcon(R.drawable.design_barcode_44, 36.dp, tint = colors.primary)
                 Text("Zeskanuj kod kreskowy", style = MaterialTheme.typography.titleLarge)
                 Text("Sprawdź dane przed zapisaniem.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
         }
-        PrimaryButton("Zeskanuj kod kreskowy", { scanBarcode(context, { viewModel.lookup(it.gtin14) }, viewModel::enterEan) })
+        PrimaryButton("Zeskanuj kod kreskowy", { scanBarcode(context, viewModel::lookup, viewModel::enterEan) })
         SecondaryButton("Dodaj ręcznie", viewModel::addManually)
     }
 }

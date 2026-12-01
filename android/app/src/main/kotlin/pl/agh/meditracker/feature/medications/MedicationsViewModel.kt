@@ -9,11 +9,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import pl.agh.meditracker.data.repository.MedicationRepository
+import pl.agh.meditracker.feature.addmedication.formatDays
+import pl.agh.meditracker.feature.addmedication.formatDaysLeft
+import pl.agh.meditracker.feature.addmedication.formatTimes
+import pl.agh.meditracker.feature.today.plural
 import pl.agh.meditracker.model.Medication
 import pl.agh.meditracker.model.MedicationKind
 import pl.agh.meditracker.model.Schedule
 import pl.agh.meditracker.ui.components.StockLevel
-import java.time.DayOfWeek
+import pl.agh.meditracker.ui.components.stockLevel
 
 data class MedicationItem(
     val id: String,
@@ -98,26 +102,11 @@ class MedicationsViewModel(private val repository: MedicationRepository) : ViewM
     }
 }
 
-private val dayLabels = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
+internal fun medicationsWord(count: Int): String = plural(count.toLong(), "lek", "leki", "leków")
 
-internal fun medicationsWord(count: Int): String {
-    val last = count % 10
-    val lastTwo = count % 100
-    return when {
-        count == 1 -> "lek"
-        last in 2..4 && lastTwo !in 12..14 -> "leki"
-        else -> "leków"
-    }
-}
-
-internal fun scheduleText(schedule: Schedule): String {
-    val days = if (schedule.isDaily) "Codziennie" else DayOfWeek.entries
-        .filter { it in schedule.days }
-        .joinToString(", ") { dayLabels[it.ordinal] }
-    val times = schedule.times.sorted().map { "%02d:%02d".format(it.hour, it.minute) }
-    val timesText = if (times.size < 2) times.joinToString() else times.dropLast(1).joinToString(", ") + " i " + times.last()
-    return listOf(days, timesText).filter { it.isNotEmpty() }.joinToString(" · ")
-}
+internal fun scheduleText(schedule: Schedule): String =
+    listOf(formatDays(schedule.days).replaceFirstChar { it.uppercase() }, formatTimes(schedule.times.sorted()))
+        .filter { it.isNotEmpty() }.joinToString(" · ")
 
 internal fun Medication.toItem(): MedicationItem {
     val days = daysLeft
@@ -128,13 +117,9 @@ internal fun Medication.toItem(): MedicationItem {
         subtitle = listOf(if (kind == MedicationKind.Supplement) "Suplement" else "", strength, form.lowercase()).filter { it.isNotBlank() }.joinToString(" · "),
         scheduleText = scheduleText(schedule),
         stockText = unit.format(stock),
-        stockLevel = when {
-            stock == 0 -> StockLevel.Empty
-            stock <= refillThreshold -> StockLevel.Low
-            else -> StockLevel.Normal
-        },
+        stockLevel = stockLevel,
         stockProgress = if (stock == 0 || days == null) 0f else (days / 30f).coerceIn(0f, 1f),
-        daysText = days?.let { "Około $it ${if (it == 1) "dzień" else "dni"} stosowania" },
+        daysText = days?.let(::formatDaysLeft),
         supplement = kind == MedicationKind.Supplement,
     )
 }

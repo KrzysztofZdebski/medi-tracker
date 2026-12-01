@@ -1,18 +1,23 @@
-pub mod account;
-pub mod backup;
-pub mod login;
-pub mod password;
-pub mod register;
-pub mod reset;
+mod account;
+mod backup;
+mod login;
+mod password;
+mod register;
+mod reset;
 
-use axum::{body::Bytes, Router};
+use axum::{
+    body::Bytes,
+    extract::DefaultBodyLimit,
+    routing::{delete, get, post},
+    Router,
+};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{de::DeserializeOwned, Deserialize};
 use sqlx::{Row, SqliteConnection};
 
 use crate::{
     error::ApiError,
-    secrets::{hash_secret, hmac_code, new_code, new_token},
+    secrets::{ct_eq, hash_secret, hmac_code, new_code, new_token},
     AppState,
 };
 
@@ -21,12 +26,26 @@ pub const SESSION_TTL_SECS: i64 = 90 * 24 * 3600;
 pub const MAX_CODE_ATTEMPTS: i64 = 5;
 
 pub fn router() -> Router<AppState> {
-    register::router()
-        .merge(login::router())
-        .merge(backup::router())
-        .merge(account::router())
-        .merge(password::router())
-        .merge(reset::router())
+    Router::new()
+        .route("/auth/register", post(register::register))
+        .route("/auth/verify", post(register::verify))
+        .route("/auth/verify/resend", post(register::resend))
+        .route("/auth/prelogin", post(login::prelogin))
+        .route("/auth/login", post(login::login))
+        .route("/auth/logout", post(login::logout))
+        .route("/auth/password", post(password::change_password))
+        .route("/auth/reset/request", post(reset::request))
+        .route("/auth/reset/verify", post(reset::verify))
+        .route("/auth/reset/complete", post(reset::complete))
+        .route("/auth/reset/wipe", post(reset::wipe))
+        .route(
+            "/backup",
+            get(backup::get_backup)
+                .put(backup::put_backup)
+                .layer(DefaultBodyLimit::max(backup::MAX_BACKUP_REQUEST_BYTES)),
+        )
+        .route("/backup/takeover", post(backup::takeover))
+        .route("/account", delete(account::delete_account))
 }
 
 /// Parses a JSON body, mapping every failure (malformed, missing fields) to `invalid_input`.
@@ -39,20 +58,13 @@ pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
 }
 
+/// lettre (which also sends the mail) parses the address; on top of that: a length cap, a
+/// single `@`, no whitespace or control characters anywhere, and a dotted domain.
 pub fn valid_email(email: &str) -> bool {
-    if email.len() > 254 || email.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return false;
-    }
-    match email.split_once('@') {
-        Some((local, domain)) => {
-            !local.is_empty()
-                && !domain.contains('@')
-                && domain.contains('.')
-                && !domain.starts_with('.')
-                && !domain.ends_with('.')
-        }
-        None => false,
-    }
+    email.len() <= 254
+        && email.matches('@').count() == 1
+        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
+        && email.parse::<lettre::Address>().is_ok_and(|a| a.domain().contains('.'))
 }
 
 pub fn decode_b64(s: &str) -> Result<Vec<u8>, ApiError> {
@@ -138,6 +150,44 @@ pub async fn claim_code_attempt(
     Ok(row.get("code_hash"))
 }
 
+/// Re-checks a session holder's auth key against the stored hash (constant time);
+/// a mismatch is `invalid_credentials`.
+pub async fn check_auth_key(
+    state: &AppState,
+    user_id: &str,
+    auth_key: &[u8],
+) -> Result<(), ApiError> {
+    let stored: Option<Vec<u8>> = sqlx::query("SELECT auth_hash FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_one(&state.db)
+        .await?
+        .get("auth_hash");
+    if stored.is_some_and(|h| ct_eq(&hash_secret(auth_key), &h)) {
+        Ok(())
+    } else {
+        Err(ApiError::InvalidCredentials)
+    }
+}
+
+/// Makes the caller the active device: bumps the user's epoch and returns it together with
+/// the current backup version.
+pub async fn bump_epoch(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+) -> Result<(i64, Option<i64>), ApiError> {
+    let epoch: i64 = sqlx::query_scalar(
+        "UPDATE users SET active_epoch = active_epoch + 1 WHERE id = ? RETURNING active_epoch",
+    )
+    .bind(user_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    let version: Option<i64> = sqlx::query_scalar("SELECT version FROM backups WHERE user_id = ?")
+        .bind(user_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok((epoch, version))
+}
+
 #[derive(Deserialize)]
 pub struct Kdf {
     m: u32,
@@ -171,6 +221,19 @@ impl NewCredentials {
             slot1,
         })
     }
+
+    /// Replaces the user's password slot (salt, KDF, auth hash, slot 1).
+    pub async fn apply(&self, conn: &mut SqliteConnection, user_id: &str) -> Result<(), ApiError> {
+        sqlx::query("UPDATE users SET salt_pw = ?, kdf = ?, auth_hash = ?, slot1 = ? WHERE id = ?")
+            .bind(&self.salt_pw)
+            .bind(&self.kdf)
+            .bind(&self.auth_hash)
+            .bind(&self.slot1)
+            .bind(user_id)
+            .execute(conn)
+            .await?;
+        Ok(())
+    }
 }
 
 /// Sends a mail off the request path, so response timing doesn't reveal whether a mail was sent.
@@ -192,17 +255,12 @@ pub async fn create_session(
     user_id: &str,
 ) -> Result<String, ApiError> {
     let token = new_token();
-    sqlx::query(
-        "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at)
-         VALUES (?, ?, ?, ?, ?)",
-    )
-    .bind(hash_secret(token.as_bytes()).to_vec())
-    .bind(user_id)
-    .bind(now)
-    .bind(now)
-    .bind(now + SESSION_TTL_SECS)
-    .execute(conn)
-    .await?;
+    sqlx::query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
+        .bind(hash_secret(token.as_bytes()).to_vec())
+        .bind(user_id)
+        .bind(now + SESSION_TTL_SECS)
+        .execute(conn)
+        .await?;
     Ok(token)
 }
 
@@ -223,5 +281,24 @@ impl RecoveryMaterial {
             slot2,
             recovery_auth_hash: hash_secret(&recovery_auth).to_vec(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_email;
+
+    #[test]
+    fn valid_email_keeps_the_strict_rules() {
+        for ok in ["a@example.com", "anna.nowak+tag@poczta.example.pl"] {
+            assert!(valid_email(ok), "{ok:?}");
+        }
+        let long = format!("{}@example.com", "a".repeat(250));
+        for bad in [
+            "", "nope", "a@", "@b.com", "a b@c.com", "a@localhost", "a@.b.com", "a@b.com.",
+            "a@b@c.com", "\"a b\"@c.com", "\"a@b\"@c.com", "a@b.com\n", long.as_str(),
+        ] {
+            assert!(!valid_email(bad), "{bad:?}");
+        }
     }
 }

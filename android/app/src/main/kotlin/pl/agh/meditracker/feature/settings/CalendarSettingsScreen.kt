@@ -6,12 +6,9 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -106,35 +103,32 @@ fun CalendarSettingsContent(
 ) {
     val active = enabled && granted
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Kalendarz", onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Caption("Każda godzina dawki pojawi się w kalendarzu telefonu jako wydarzenie cykliczne. Kalendarz nie wysyła przypomnień — robi to mediTracker.")
+    ScreenColumn("Kalendarz", onBack) {
+        Caption("Każda godzina dawki pojawi się w kalendarzu telefonu jako wydarzenie cykliczne. Kalendarz nie wysyła przypomnień — robi to mediTracker.")
+        SettingsCard {
+            SwitchRow("Dodawaj dawki do kalendarza", active, { onToggle() }, subtitle = if (active) "Włączone" else "Wyłączone")
+        }
+        if (!granted) {
+            AppAlert("Brak dostępu do kalendarza", "Aplikacja poprosi o zgodę po włączeniu eksportu. Jeśli wcześniej jej odmówiono, przyznaj ją w ustawieniach Androida.", AlertTone.Warning)
+            SecondaryButton("Otwórz ustawienia Android", onSystemSettings)
+        } else {
+            Caption("Dostęp do kalendarza: przyznany")
+        }
+        message?.let { AppAlert("Kalendarz", it, AlertTone.Info) }
+        if (granted) {
+            Text("Kalendarz docelowy", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
             SettingsCard {
-                SwitchRow("Dodawaj dawki do kalendarza", active, { onToggle() }, subtitle = if (active) "Włączone" else "Wyłączone")
-            }
-            if (!granted) {
-                AppAlert("Brak dostępu do kalendarza", "Aplikacja poprosi o zgodę po włączeniu eksportu. Jeśli wcześniej jej odmówiono, przyznaj ją w ustawieniach Androida.", AlertTone.Warning)
-                SecondaryButton("Otwórz ustawienia Android", onSystemSettings)
-            } else {
-                Caption("Dostęp do kalendarza: przyznany")
-            }
-            message?.let { AppAlert("Kalendarz", it, AlertTone.Info) }
-            if (granted) {
-                Text("Kalendarz docelowy", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
-                SettingsCard {
-                    Column(Modifier.selectableGroup()) {
-                        CalendarOption("mediTracker", "Osobny kalendarz na tym telefonie", selectedCalendarId == null) { onChooseCalendar(null) }
-                        calendars.forEach { c ->
-                            CalendarOption(c.name, c.account, selectedCalendarId == c.id) { onChooseCalendar(c.id) }
-                        }
+                Column(Modifier.selectableGroup()) {
+                    CalendarOption("mediTracker", "Osobny kalendarz na tym telefonie", selectedCalendarId == null) { onChooseCalendar(null) }
+                    calendars.forEach { c ->
+                        CalendarOption(c.name, c.account, selectedCalendarId == c.id) { onChooseCalendar(c.id) }
                     }
                 }
-                Caption("Po zmianie kalendarza wydarzenia zostaną przeniesione.")
             }
-            DestructiveButton("Usuń wydarzenia z kalendarza", onDelete)
-            Caption("Wyłącza eksport i usuwa wszystkie wydarzenia dodane przez mediTracker.")
+            Caption("Po zmianie kalendarza wydarzenia zostaną przeniesione.")
         }
+        DestructiveButton("Usuń wydarzenia z kalendarza", onDelete)
+        Caption("Wyłącza eksport i usuwa wszystkie wydarzenia dodane przez mediTracker.")
     }
 }
 
@@ -146,7 +140,7 @@ private fun CalendarOption(name: String, detail: String, selected: Boolean, onCl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        DesignIcon(R.raw.design_calendar_days_24, 24.dp, tint = colors.primary)
+        DesignIcon(R.drawable.design_calendar_days_24, 24.dp, tint = colors.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

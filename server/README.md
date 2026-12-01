@@ -26,11 +26,11 @@ Błędy mają zawsze postać `{ "error": "<kod>" }`. Trasy z oznaczeniem Bearer 
 
 `PUT /backup` przyjmuje ciało do **7 MiB** (limit na trasie; 5 MiB zdekodowanego szyfrogramu mieści się po base64). Pozostałe trasy mają limit 5 MiB. Każde reverse proxy przed serwerem musi przepuszczać 7 MiB na `/backup`.
 
-Konta niezweryfikowane są kasowane po 24 h. Co godzinę serwer usuwa też wygasłe `sessions` i `reset_tokens`.
+Konta niezweryfikowane są kasowane po 24 h. Co godzinę serwer usuwa też wygasłe `sessions` i `reset_tokens`. Maile (kod potwierdzający, kod resetu, powiadomienie o próbie rejestracji) są wysyłane jako zwykły tekst (`text/plain`, UTF-8).
 
 ## Zmienne środowiskowe
 
-Ustawiane w `server/.env` na serwerze (patrz `.env.example`); `DATABASE_URL`, `CATALOG_DIR` i `PUBLIC_URL` ustawia `docker-compose.yml`.
+Ustawiane w `server/.env` na serwerze (patrz `.env.example`); `DATABASE_URL` i `CATALOG_DIR` ustawia `docker-compose.yml`.
 
 | Zmienna | Domyślnie | Znaczenie |
 |---|---|---|
@@ -39,7 +39,6 @@ Ustawiane w `server/.env` na serwerze (patrz `.env.example`); `DATABASE_URL`, `C
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | – | wymagane przy `EMAIL_MODE=smtp` |
 | `DATABASE_URL` | `sqlite:meditracker.db` | w kontenerze `sqlite:///data/meditracker.db` |
 | `CATALOG_DIR` | `catalog` | w kontenerze `/catalog` (wolumen tylko do odczytu) |
-| `PUBLIC_URL` | `http://localhost:8080` | publiczny adres serwera |
 | `BIND` | `0.0.0.0:8080` | adres nasłuchu |
 | `BACKUP_DIR` | `/data/backups` | katalog nocnych kopii bazy |
 | `RUST_LOG` | `info` | poziom logów |
@@ -86,7 +85,7 @@ Projekt Compose `meditracker`:
 
 ### Katalog leków
 
-Kontener `catalog` buduje katalog przy pierwszym starcie (jeśli brak `version.json` albo ustawiono `BUILD_ON_START`), a potem codziennie o **05:17 UTC**: `test_build.py`, odświeżenie cache suplementów z Open Food Facts (tylko gdy ma 7 dni lub więcej, ~1,5 GB, best effort), pobranie eksportu RPL (~100 MB), `build.py`. Szczegóły: [docs/catalog.md](../docs/catalog.md). Pliki w `/catalog` podmieniane są atomowo, najpierw `leki.sqlite.gz`, potem `version.json`, i tylko gdy wszystkie kroki się udały. Błąd budowania jest logowany (`catalog build FAILED, keeping previous files`), a stare pliki zostają. Logi: `ssh kryzys-server docker logs meditracker-catalog-1`.
+Kontener `catalog` buduje katalog przy pierwszym starcie (jeśli brak `version.json`), a potem codziennie o **05:17 UTC**: `test_build.py`, odświeżenie cache suplementów z Open Food Facts (tylko gdy ma 7 dni lub więcej, ~1,5 GB, best effort), pobranie eksportu RPL (~100 MB), `build.py`. Szczegóły: [docs/catalog.md](../docs/catalog.md). Pliki w `/catalog` podmieniane są atomowo, najpierw `leki.sqlite.gz`, potem `version.json`, i tylko gdy wszystkie kroki się udały. Błąd budowania jest logowany (`catalog build FAILED, keeping previous files`), a stare pliki zostają. Logi: `ssh kryzys-server docker logs meditracker-catalog-1`. Wymuszenie budowania poza harmonogramem: `docker exec meditracker-catalog-1 rm /catalog/version.json && docker restart meditracker-catalog-1` (do końca builda `/catalog/version.json` zwraca 404, telefony zostają wtedy przy swojej kopii).
 
 ### Funnel (dostęp z internetu)
 
@@ -96,7 +95,7 @@ Telefon łączy się z `https://kryzys-server.tail9dde62.ts.net:10000`. Tailscal
 
 - Logi API: `ssh kryzys-server docker logs meditracker-api-1`. Serwer loguje tylko metodę, ścieżkę, status i czas; nigdy ciał żądań, e-maili, kodów, tokenów ani szyfrogramów (wyjątek: `EMAIL_MODE=log`).
 - Baza: wolumen `meditracker-data`, plik `/data/meditracker.db`.
-- Kopie bazy: proces API robi `VACUUM INTO /data/backups/YYYY-MM-DD.db` przy starcie i co 24 h, zachowuje 7 najnowszych. Lista: `docker exec meditracker-api-1 ls -l /data/backups`. Skopiowanie na hosta: `docker cp meditracker-api-1:/data/backups/2026-11-11.db .`
+- Kopie bazy: proces API robi przy starcie i co 24 h kopię (`VACUUM INTO`) do `/data/backups/<dzień tygodnia>.db` (`0.db` = niedziela … `6.db` = sobota, UTC). Kopia nadpisuje tę sprzed tygodnia dopiero, gdy nowa jest gotowa, więc zawsze jest 7 ostatnich dni. Starsze pliki `YYYY-MM-DD.db` sprzed tej zmiany nie są usuwane automatycznie (można je skasować ręcznie). Lista: `docker exec meditracker-api-1 ls -l /data/backups`. Skopiowanie na hosta: `docker cp meditracker-api-1:/data/backups/2.db .`
 
 ## Test przekaźników Funnel (2026-11-11)
 

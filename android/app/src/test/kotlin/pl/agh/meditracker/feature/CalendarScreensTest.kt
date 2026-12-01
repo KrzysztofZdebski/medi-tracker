@@ -1,9 +1,6 @@
 package pl.agh.meditracker.feature
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -15,7 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.calendar.CalendarInfo
 import pl.agh.meditracker.data.account.AccountState
 import pl.agh.meditracker.data.notifications.NotificationAccess
@@ -27,27 +23,18 @@ import pl.agh.meditracker.feature.settings.SettingsContent
 import pl.agh.meditracker.model.DoseUnit
 import pl.agh.meditracker.model.Medication
 import pl.agh.meditracker.model.Schedule
+import pl.agh.meditracker.screenshot
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
-import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = Application::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class)
 class CalendarScreensTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun screenshot(name: String) {
-        compose.runOnIdle {
-            val view = WindowInspector.getGlobalWindowViews().last()
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val directory = File("build/reports/design-screens").apply { mkdirs() }
-            File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
+    private fun screenshot(name: String) = compose.screenshot(name)
 
     @Test fun settingsRowOpensCalendarScreen() {
         var opened = 0

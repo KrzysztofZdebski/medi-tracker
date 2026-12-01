@@ -13,7 +13,7 @@ import pl.agh.meditracker.ui.components.SecondaryButton
 fun RemindersContent(onBack: () -> Unit, onEnable: () -> Unit, onSkip: () -> Unit) {
     OnboardingLayout(
         title = "Przypomnienia",
-        icon = R.raw.design_bell_44,
+        icon = R.drawable.design_bell_44,
         headline = "Łatwiej pamiętać",
         body = "Włącz powiadomienia, aby otrzymywać przypomnienia o zaplanowanych dawkach.",
         onBack = onBack,

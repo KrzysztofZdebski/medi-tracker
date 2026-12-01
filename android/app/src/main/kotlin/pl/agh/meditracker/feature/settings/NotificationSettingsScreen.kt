@@ -9,10 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -72,29 +69,26 @@ private const val TEST_ID = 1001
 fun NotificationSettingsContent(enabled: Boolean, access: NotificationAccess, onToggle: () -> Unit, onSystemSettings: () -> Unit, onTest: () -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, message: String? = null, exactAlarmsAllowed: Boolean = true, onAllowExactAlarms: () -> Unit = {}) {
     val active = enabled && access.allowed
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().background(colors.background)) {
-        AppTopBar("Powiadomienia", onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            DesignBadge(R.raw.design_bell_44)
-            Spacer(Modifier.height(24.dp))
-            Text(if (active) "Powiadomienia\nsą włączone" else "Powiadomienia\nsą wyłączone", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
-            Text(if (active) "Otrzymasz przypomnienia o zaplanowanych i odroczonych dawkach." else "Włącz przypomnienia i zezwól aplikacji na ich wyświetlanie w ustawieniach Androida.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-            MotionVisibility(!active) { AppAlert("Przypomnienia nie są aktywne", "Plan i historia pozostają dostępne w aplikacji.", AlertTone.Warning) }
-            if (active && !exactAlarmsAllowed) {
-                AppAlert("Przypomnienia mogą się spóźniać", "Bez zgody na dokładne alarmy Android może opóźnić powiadomienie o kilka minut.", AlertTone.Info)
-                SecondaryButton("Zezwól na dokładne godziny", onAllowExactAlarms)
-            }
-            if (active) Caption("Android może opóźniać powiadomienia w trybie oszczędzania baterii.")
-            MotionPresence(message) { AppAlert("Powiadomienia", it, AlertTone.Info) }
-            if (!access.allowed) {
-                PrimaryButton("Otwórz ustawienia Android", onSystemSettings)
-                SecondaryButton("Poproś o zgodę", onToggle)
-            } else {
-                PrimaryButton(if (active) "Wyłącz przypomnienia" else "Włącz przypomnienia", onToggle)
-                SecondaryButton("Ustawienia powiadomień Android", onSystemSettings)
-                if (active) SecondaryButton("Wyślij powiadomienie testowe", onTest)
-            }
-            SecondaryButton("Wróć do ustawień", onOpenSettings)
+    ScreenColumn("Powiadomienia", onBack) {
+        IconBadge(R.drawable.design_bell_44, size = 88.dp)
+        Spacer(Modifier.height(24.dp))
+        Text(if (active) "Powiadomienia\nsą włączone" else "Powiadomienia\nsą wyłączone", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
+        Text(if (active) "Otrzymasz przypomnienia o zaplanowanych i odroczonych dawkach." else "Włącz przypomnienia i zezwól aplikacji na ich wyświetlanie w ustawieniach Androida.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        MotionVisibility(!active) { AppAlert("Przypomnienia nie są aktywne", "Plan i historia pozostają dostępne w aplikacji.", AlertTone.Warning) }
+        if (active && !exactAlarmsAllowed) {
+            AppAlert("Przypomnienia mogą się spóźniać", "Bez zgody na dokładne alarmy Android może opóźnić powiadomienie o kilka minut.", AlertTone.Info)
+            SecondaryButton("Zezwól na dokładne godziny", onAllowExactAlarms)
         }
+        if (active) Caption("Android może opóźniać powiadomienia w trybie oszczędzania baterii.")
+        MotionPresence(message) { AppAlert("Powiadomienia", it, AlertTone.Info) }
+        if (!access.allowed) {
+            PrimaryButton("Otwórz ustawienia Android", onSystemSettings)
+            SecondaryButton("Poproś o zgodę", onToggle)
+        } else {
+            PrimaryButton(if (active) "Wyłącz przypomnienia" else "Włącz przypomnienia", onToggle)
+            SecondaryButton("Ustawienia powiadomień Android", onSystemSettings)
+            if (active) SecondaryButton("Wyślij powiadomienie testowe", onTest)
+        }
+        SecondaryButton("Wróć do ustawień", onOpenSettings)
     }
 }

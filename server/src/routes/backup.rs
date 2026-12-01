@@ -1,33 +1,20 @@
 use axum::{
     body::Bytes,
-    extract::{rejection::BytesRejection, DefaultBodyLimit, State},
+    extract::{rejection::BytesRejection, State},
     http::StatusCode,
-    routing::{get, post},
-    Json, Router,
+    Json,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-use super::{decode_b64, parse_json};
+use super::{bump_epoch, decode_b64, parse_json};
 use crate::{error::ApiError, session::Session, AppState, MAX_BODY_BYTES};
 
-/// Decoded ciphertext cap.
-const MAX_BLOB_BYTES: usize = MAX_BODY_BYTES;
-/// Request cap for `/backup`: a 5 MiB blob is ~6.7 MiB as base64, plus JSON overhead.
-const MAX_BACKUP_REQUEST_BYTES: usize = 7 * 1024 * 1024;
-
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/backup",
-            get(get_backup)
-                .put(put_backup)
-                .layer(DefaultBodyLimit::max(MAX_BACKUP_REQUEST_BYTES)),
-        )
-        .route("/backup/takeover", post(takeover))
-}
+/// Request cap for `/backup`: a 5 MiB blob (`MAX_BODY_BYTES` decoded) is ~6.7 MiB as base64,
+/// plus JSON overhead.
+pub(super) const MAX_BACKUP_REQUEST_BYTES: usize = 7 * 1024 * 1024;
 
 #[derive(Deserialize)]
 struct PutReq {
@@ -38,7 +25,7 @@ struct PutReq {
 }
 
 /// Maps a body-limit rejection to the JSON `too_large` error; anything else is bad input.
-pub fn body_bytes(body: Result<Bytes, BytesRejection>) -> Result<Bytes, ApiError> {
+fn body_bytes(body: Result<Bytes, BytesRejection>) -> Result<Bytes, ApiError> {
     body.map_err(|e| {
         if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
             ApiError::TooLarge
@@ -48,7 +35,7 @@ pub fn body_bytes(body: Result<Bytes, BytesRejection>) -> Result<Bytes, ApiError
     })
 }
 
-async fn get_backup(
+pub(super) async fn get_backup(
     State(state): State<AppState>,
     session: Session,
 ) -> Result<Json<Value>, ApiError> {
@@ -56,12 +43,10 @@ async fn get_backup(
         .bind(&session.user_id)
         .fetch_one(&state.db)
         .await?;
-    let row = sqlx::query(
-        "SELECT version, nonce, ciphertext, updated_at FROM backups WHERE user_id = ?",
-    )
-    .bind(&session.user_id)
-    .fetch_optional(&state.db)
-    .await?;
+    let row = sqlx::query("SELECT version, nonce, ciphertext FROM backups WHERE user_id = ?")
+        .bind(&session.user_id)
+        .fetch_optional(&state.db)
+        .await?;
     // A wiped row keeps its version counter; only the blob fields are null.
     let Some(row) = row else {
         return Ok(Json(json!({
@@ -69,7 +54,6 @@ async fn get_backup(
             "epoch": epoch,
             "nonce": null,
             "ciphertext": null,
-            "updated_at": null,
         })));
     };
     let nonce: Option<Vec<u8>> = row.get("nonce");
@@ -80,11 +64,10 @@ async fn get_backup(
         "epoch": epoch,
         "nonce": nonce.filter(|_| has_blob).map(|n| STANDARD.encode(n)),
         "ciphertext": ciphertext.filter(|_| has_blob).map(|c| STANDARD.encode(c)),
-        "updated_at": row.get::<Option<i64>, _>("updated_at").filter(|_| has_blob),
     })))
 }
 
-async fn put_backup(
+pub(super) async fn put_backup(
     State(state): State<AppState>,
     session: Session,
     body: Result<Bytes, BytesRejection>,
@@ -92,10 +75,9 @@ async fn put_backup(
     let req: PutReq = parse_json(&body_bytes(body)?)?;
     let nonce = decode_b64(&req.nonce)?;
     let ciphertext = decode_b64(&req.ciphertext)?;
-    if ciphertext.len() > MAX_BLOB_BYTES {
+    if ciphertext.len() > MAX_BODY_BYTES {
         return Err(ApiError::TooLarge);
     }
-    let now = (state.clock)();
 
     let mut tx = state.db.begin().await?;
     // A no-op write first takes SQLite's write lock, so the check and the write below can't interleave
@@ -118,37 +100,26 @@ async fn put_backup(
     }
     let version = current.unwrap_or(0) + 1;
     sqlx::query(
-        "INSERT INTO backups (user_id, version, nonce, ciphertext, updated_at) VALUES (?, ?, ?, ?, ?)
+        "INSERT INTO backups (user_id, version, nonce, ciphertext) VALUES (?, ?, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET
-           version = excluded.version, nonce = excluded.nonce,
-           ciphertext = excluded.ciphertext, updated_at = excluded.updated_at",
+           version = excluded.version, nonce = excluded.nonce, ciphertext = excluded.ciphertext",
     )
     .bind(&session.user_id)
     .bind(version)
     .bind(nonce)
     .bind(ciphertext)
-    .bind(now)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
     Ok(Json(json!({ "version": version })))
 }
 
-async fn takeover(
+pub(super) async fn takeover(
     State(state): State<AppState>,
     session: Session,
 ) -> Result<Json<Value>, ApiError> {
     let mut tx = state.db.begin().await?;
-    let epoch: i64 = sqlx::query_scalar(
-        "UPDATE users SET active_epoch = active_epoch + 1 WHERE id = ? RETURNING active_epoch",
-    )
-    .bind(&session.user_id)
-    .fetch_one(&mut *tx)
-    .await?;
-    let version: Option<i64> = sqlx::query_scalar("SELECT version FROM backups WHERE user_id = ?")
-        .bind(&session.user_id)
-        .fetch_optional(&mut *tx)
-        .await?;
+    let (epoch, version) = bump_epoch(&mut tx, &session.user_id).await?;
     tx.commit().await?;
     Ok(Json(json!({ "epoch": epoch, "version": version })))
 }

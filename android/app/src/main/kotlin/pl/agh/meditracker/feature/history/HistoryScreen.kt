@@ -1,7 +1,6 @@
 package pl.agh.meditracker.feature.history
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.agh.meditracker.core.appViewModel
+import pl.agh.meditracker.feature.addmedication.Muted
 import pl.agh.meditracker.feature.addmedication.OptionSheet
 import pl.agh.meditracker.feature.addmedication.formatTime
 import pl.agh.meditracker.model.DoseStatus
@@ -43,17 +43,17 @@ fun HistoryContent(state: HistoryUiState, onOpenToday: () -> Unit, onFilter: (Hi
         AnimatedContent(state.hasHistory, transitionSpec = { motion.crossfade() }, label = "historia") { hasHistory ->
             if (!hasHistory) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 72.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    DesignBadge(R.raw.design_history_44)
+                    IconBadge(R.drawable.design_history_24, size = 88.dp)
                     Text("Tutaj powstanie\nTwój dziennik", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                    MutedHistory("Gdy oznaczysz dawkę jako przyjętą lub pominiętą, zobaczysz ją w historii.")
+                    Muted("Gdy oznaczysz dawkę jako przyjętą lub pominiętą, zobaczysz ją w historii.")
                     SecondaryButton("Przejdź do dzisiejszych leków", onOpenToday)
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     item(key = "header") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            MutedHistory("Twój dziennik przyjmowania", Modifier.weight(1f))
-                            IconButton(onClick = { filters = true }) { DesignIcon(R.raw.design_filter_24, 24.dp, "Filtruj historię") }
+                            Muted("Twój dziennik przyjmowania", Modifier.weight(1f))
+                            IconButton(onClick = { filters = true }) { DesignIcon(R.drawable.design_filter_24, 24.dp, "Filtruj historię") }
                         }
                     }
                     if (state.entries.isEmpty()) item(key = "no-results") {
@@ -83,7 +83,7 @@ fun HistoryContent(state: HistoryUiState, onOpenToday: () -> Unit, onFilter: (Hi
 @Composable
 fun HistoryCard(entries: List<HistoryEntry>) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    OutlinedCard {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             entries.forEachIndexed { index, entry ->
                 if (index > 0) HorizontalDivider(color = colors.outlineVariant)
@@ -111,9 +111,6 @@ fun HistoryCard(entries: List<HistoryEntry>) {
 }
 
 @Composable
-private fun MutedHistory(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
 private fun HistoryFilterSheet(state: HistoryUiState, onApply: (HistoryFilter) -> Unit, onDismiss: () -> Unit) {
     var medication by rememberSaveable { mutableStateOf(state.filter.medicationId) }
     var status by remember { mutableStateOf(state.filter.status) }
@@ -123,9 +120,9 @@ private fun HistoryFilterSheet(state: HistoryUiState, onApply: (HistoryFilter) -
     val statuses = listOf(null to "Wszystkie statusy", DoseStatus.Taken to "Przyjęto", DoseStatus.Skipped to "Pominięto")
     val ranges = listOf(null to "Cała historia", 7 to "Ostatnie 7 dni", 30 to "Ostatnie 30 dni", 90 to "Ostatnie 90 dni")
     AppBottomSheet(onDismiss, title = "Filtruj historię") {
-        AppTextField(medications.find { it.first == medication }?.second.orEmpty(), {}, "Lek", onClick = { picker = "medication" }, trailingIcon = R.raw.design_chevron_down_24, tall = true)
-        AppTextField(statuses.first { it.first == status }.second, {}, "Status", onClick = { picker = "status" }, trailingIcon = R.raw.design_chevron_down_24, tall = true)
-        AppTextField(ranges.first { it.first == days }.second, {}, "Zakres dat", onClick = { picker = "days" }, trailingIcon = R.raw.design_chevron_down_24, tall = true)
+        AppTextField(medications.find { it.first == medication }?.second.orEmpty(), {}, "Lek", onClick = { picker = "medication" }, trailingIcon = R.drawable.design_chevron_down_24, tall = true)
+        AppTextField(statuses.first { it.first == status }.second, {}, "Status", onClick = { picker = "status" }, trailingIcon = R.drawable.design_chevron_down_24, tall = true)
+        AppTextField(ranges.first { it.first == days }.second, {}, "Zakres dat", onClick = { picker = "days" }, trailingIcon = R.drawable.design_chevron_down_24, tall = true)
         PrimaryButton("Pokaż wyniki", { onApply(HistoryFilter(medication, status, days)) })
         SecondaryButton("Wyczyść filtry", { onApply(HistoryFilter()) })
     }

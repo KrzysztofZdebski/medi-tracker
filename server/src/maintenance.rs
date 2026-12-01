@@ -2,89 +2,58 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{routes::register::purge_unverified, AppState};
+use sqlx::SqlitePool;
 
-pub const KEEP_BACKUPS: usize = 7;
+use crate::AppState;
 
-/// Deletes sessions and reset tokens whose `expires_at` has passed; returns rows removed.
-pub async fn purge_expired(state: &AppState, now: i64) -> Result<u64, sqlx::Error> {
-    let mut n = 0;
-    for table in ["sessions", "reset_tokens"] {
-        n += sqlx::query(&format!("DELETE FROM {table} WHERE expires_at < ?"))
-            .bind(now)
-            .execute(&state.db)
-            .await?
-            .rows_affected();
+const UNVERIFIED_TTL_SECS: i64 = 24 * 3600;
+
+/// Deletes accounts that never verified their email within 24 h (their codes cascade) and
+/// sessions and reset tokens whose `expires_at` has passed.
+pub async fn purge(db: &SqlitePool, now: i64) -> Result<(), sqlx::Error> {
+    for (sql, cutoff) in [
+        (
+            "DELETE FROM users WHERE email_verified_at IS NULL AND created_at < ?",
+            now - UNVERIFIED_TTL_SECS,
+        ),
+        ("DELETE FROM sessions WHERE expires_at < ?", now),
+        ("DELETE FROM reset_tokens WHERE expires_at < ?", now),
+    ] {
+        sqlx::query(sql).bind(cutoff).execute(db).await?;
     }
-    Ok(n)
+    Ok(())
 }
 
-/// Given backup file names, returns those to delete so that only the newest `keep`
-/// `YYYY-MM-DD.db` files remain. Other file names are never selected.
-pub fn backups_to_delete(names: &[String], keep: usize) -> Vec<String> {
-    let mut dated: Vec<&String> = names.iter().filter(|n| is_backup_name(n)).collect();
-    dated.sort(); // ISO dates sort chronologically
-    let excess = dated.len().saturating_sub(keep);
-    dated.into_iter().take(excess).cloned().collect()
-}
-
-fn is_backup_name(name: &str) -> bool {
-    let b = name.as_bytes();
-    name.len() == 13
-        && name.ends_with(".db")
-        && b[..10].iter().enumerate().all(|(i, c)| match i {
-            4 | 7 => *c == b'-',
-            _ => c.is_ascii_digit(),
-        })
-}
-
-/// `YYYY-MM-DD` for a unix timestamp (UTC).
-pub fn date_string(unix_secs: i64) -> String {
-    let z = unix_secs.div_euclid(86_400) + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-/// Writes a consistent copy of the database to `<dir>/<date>.db` and prunes old copies.
-pub async fn backup_db(state: &AppState, dir: &Path, now: i64) -> anyhow::Result<PathBuf> {
+/// Writes a consistent copy of the database to `<dir>/<weekday>.db` (UTC, 0 = Sunday), replacing
+/// last week's copy only once the new one is complete.
+// ponytail: retention is a fixed 7 slots, one per weekday. Dated `YYYY-MM-DD.db` files written
+// before this naming are never pruned (delete them by hand). Configurable retention would need
+// the directory scan back.
+pub async fn backup_db(db: &SqlitePool, dir: &Path, now: i64) -> anyhow::Result<PathBuf> {
     tokio::fs::create_dir_all(dir).await?;
-    let path = dir.join(format!("{}.db", date_string(now)));
-    // VACUUM INTO refuses to overwrite an existing file (e.g. after a same-day restart).
-    let _ = tokio::fs::remove_file(&path).await;
-    let target = path.to_string_lossy().into_owned();
-    let sql = format!("VACUUM INTO '{}'", target.replace("'", "''"));
-    sqlx::query(&sql).execute(&state.db).await?;
-    let mut names = Vec::new();
-    let mut rd = tokio::fs::read_dir(dir).await?;
-    while let Some(e) = rd.next_entry().await? {
-        names.push(e.file_name().to_string_lossy().into_owned());
-    }
-    for old in backups_to_delete(&names, KEEP_BACKUPS) {
-        let _ = tokio::fs::remove_file(dir.join(old)).await;
-    }
+    let weekday: String = sqlx::query_scalar("SELECT strftime('%w', ?, 'unixepoch')")
+        .bind(now)
+        .fetch_one(db)
+        .await?;
+    let path = dir.join(format!("{weekday}.db"));
+    // VACUUM INTO refuses to overwrite an existing file (e.g. one left by an interrupted run).
+    let tmp = dir.join("backup.tmp");
+    let _ = tokio::fs::remove_file(&tmp).await;
+    let sql = format!("VACUUM INTO '{}'", tmp.to_string_lossy().replace('\'', "''"));
+    sqlx::query(&sql).execute(db).await?;
+    tokio::fs::rename(&tmp, &path).await?;
     Ok(path)
 }
 
 /// Spawns the hourly purge and the daily backup tasks.
 pub fn spawn(state: AppState, backup_dir: PathBuf) {
-    let purge = state.clone();
+    let purge_state = state.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
         loop {
             tick.tick().await;
-            let now = (purge.clock)();
-            if purge_unverified(&purge, now).await.is_err() {
-                tracing::error!("purging unverified accounts failed");
-            }
-            if purge_expired(&purge, now).await.is_err() {
-                tracing::error!("purging expired sessions and reset tokens failed");
+            if purge(&purge_state.db, (purge_state.clock)()).await.is_err() {
+                tracing::error!("purging unverified accounts and expired rows failed");
             }
         }
     });
@@ -93,37 +62,10 @@ pub fn spawn(state: AppState, backup_dir: PathBuf) {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(86_400));
         loop {
             tick.tick().await;
-            match backup_db(&state, &backup_dir, (state.clock)()).await {
+            match backup_db(&state.db, &backup_dir, (state.clock)()).await {
                 Ok(_) => tracing::info!("database backup written"),
                 Err(_) => tracing::error!("database backup failed"),
             }
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn names(v: &[&str]) -> Vec<String> {
-        v.iter().map(|s| s.to_string()).collect()
-    }
-
-    #[test]
-    fn keeps_newest_seven_and_ignores_foreign_files() {
-        let files = names(&[
-            "2026-11-01.db", "2026-11-02.db", "2026-11-03.db", "2026-11-04.db",
-            "2026-11-05.db", "2026-11-06.db", "2026-11-07.db", "2026-11-08.db",
-            "2026-11-09.db", "notes.txt", "2026-11-10.db.tmp",
-        ]);
-        assert_eq!(backups_to_delete(&files, 7), names(&["2026-11-01.db", "2026-11-02.db"]));
-        assert!(backups_to_delete(&files[..7], 7).is_empty());
-    }
-
-    #[test]
-    fn date_string_is_utc_iso() {
-        assert_eq!(date_string(0), "1970-01-01");
-        assert_eq!(date_string(1_700_000_000), "2023-11-14");
-        assert_eq!(date_string(1_709_164_800), "2024-02-29");
-    }
 }

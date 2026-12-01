@@ -3,10 +3,6 @@ package pl.agh.meditracker.data
 import android.app.Application
 import android.content.Context
 import android.provider.Settings
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,23 +51,16 @@ class SettingsAndStorageTest {
         assertThrows(IllegalArgumentException::class.java) { SettingsStore(context).fontScale = 3f }
     }
 
-    @Test fun accessibilitySettingsAreNotSynced() {
+    // że zmiana dostępności nie wysyła kopii, sprawdza BackupSyncTest.syncedSettingChangeTriggersUpload
+    @Test fun restoringSyncedSettingsKeepsAccessibilitySettings() {
         val context = RuntimeEnvironment.getApplication() as Context
         val settings = SettingsStore(context)
-        val emitted = mutableListOf<SyncedSettings>()
-        runBlocking {
-            // Unconfined: StateFlow dostarcza zmiany synchronicznie, więc po każdym przypisaniu lista jest aktualna
-            val job = launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { settings.syncedChanges.collect { emitted += it } }
-            settings.fontScale = 2f
-            settings.highContrast = true
-            settings.reduceMotion = true
-            assertEquals(emptyList<SyncedSettings>(), emitted)
-            settings.theme = AppTheme.Dark
-            assertEquals(listOf(SyncedSettings(AppTheme.Dark, 15)), emitted)
-            // przywrócenie z kopii zapasowej nie rusza ustawień dostępności
-            settings.applySynced(SyncedSettings(AppTheme.Light, 30))
-            job.cancel()
-        }
+        settings.fontScale = 2f
+        settings.highContrast = true
+        settings.reduceMotion = true
+        settings.theme = AppTheme.Dark
+        // przywrócenie z kopii zapasowej nie rusza ustawień dostępności
+        settings.applySynced(SyncedSettings(AppTheme.Light, 30))
         assertEquals(AppSettings(snoozeMinutes = 30, theme = AppTheme.Light, fontScale = 2f, highContrast = true, reduceMotion = true), settings.state.value)
     }
 

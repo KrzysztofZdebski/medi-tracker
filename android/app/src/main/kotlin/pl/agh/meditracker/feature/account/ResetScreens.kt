@@ -69,7 +69,7 @@ fun NewPasswordScreen(viewModel: AuthViewModel, onBack: () -> Unit, onSaved: (sh
 fun ResetEmailContent(initialEmail: String, busy: Boolean, error: AuthError?, onBack: () -> Unit, onSubmit: (String) -> Unit) {
     var email by rememberSaveable { mutableStateOf(initialEmail) }
     var attempted by remember { mutableStateOf(false) }
-    AuthLayout("Odzyskaj dostęp", "Nie pamiętasz hasła?", "Podaj adres użyty podczas tworzenia konta. Wyślemy instrukcję odzyskania dostępu.", onBack, R.raw.design_lock_24) {
+    AuthLayout("Odzyskaj dostęp", "Nie pamiętasz hasła?", "Podaj adres użyty podczas tworzenia konta. Wyślemy instrukcję odzyskania dostępu.", onBack, R.drawable.design_lock_24) {
         if (error != null) AuthErrorAlert(error)
         AppTextField(
             email, { email = it }, "Adres e-mail", enabled = !busy, keyboardType = KeyboardType.Email,
@@ -90,7 +90,7 @@ fun ResetCodeContent(
     val wrongCode = error == AuthError.InvalidCode
     AuthLayout(
         "Sprawdź e-mail", "Wpisz kod z wiadomości",
-        "Jeśli konto dla adresu $email istnieje, wysłaliśmy kod resetujący.", onBack, R.raw.design_mail_24,
+        "Jeśli konto dla adresu $email istnieje, wysłaliśmy kod resetujący.", onBack, R.drawable.design_mail_24,
     ) {
         if (error != null && !wrongCode) AuthErrorAlert(error)
         AppTextField(
@@ -115,7 +115,7 @@ fun ResetRecoveryContent(busy: Boolean, error: AuthError?, onBack: () -> Unit, o
     if (warning) {
         BackHandler { warning = false }
         OnboardingLayout(
-            "Reset bez kodu", R.raw.design_lock_24, "Usunąć kopię danych z konta?",
+            "Reset bez kodu", R.drawable.design_lock_24, "Usunąć kopię danych z konta?",
             "Bez kodu odzyskiwania nie da się odczytać kopii zapisanej na koncie.", onBack = { warning = false },
         ) {
             AppAlert("Tej operacji nie można cofnąć", "Kopia danych na koncie zostanie trwale usunięta. Dane na tym telefonie zostaną zachowane.", AlertTone.Warning)
@@ -126,7 +126,7 @@ fun ResetRecoveryContent(busy: Boolean, error: AuthError?, onBack: () -> Unit, o
     }
     AuthLayout(
         "Kod odzyskiwania", "Wpisz kod odzyskiwania",
-        "Kod dostałeś po założeniu konta. Dzięki niemu odzyskasz swoje dane po zmianie hasła.", onBack, R.raw.design_lock_24,
+        "Kod dostałeś po założeniu konta. Dzięki niemu odzyskasz swoje dane po zmianie hasła.", onBack, R.drawable.design_lock_24,
     ) {
         if (error != null) AuthErrorAlert(error)
         AppTextField(code, { code = it }, "Kod odzyskiwania", enabled = !busy, placeholder = "XXXX-XXXX-XXXX-XXXX-XXXX-XX")
@@ -141,9 +141,9 @@ fun NewPasswordContent(busy: Boolean, error: AuthError?, onBack: () -> Unit, onS
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     var attempted by remember { mutableStateOf(false) }
-    val passwordError = if (attempted && password.length < MIN_PASSWORD) "Hasło musi mieć co najmniej $MIN_PASSWORD znaków." else null
-    val repeatError = if (attempted && password != repeat) "Hasła muszą być identyczne." else null
-    AuthLayout("Nowe hasło", "Ustaw nowe hasło", "Wybierz nowe, unikalne hasło do swojego konta.", onBack, R.raw.design_lock_24) {
+    val passwordError = passwordError(attempted, password)
+    val repeatError = repeatError(attempted, password, repeat)
+    AuthLayout("Nowe hasło", "Ustaw nowe hasło", "Wybierz nowe, unikalne hasło do swojego konta.", onBack, R.drawable.design_lock_24) {
         if (error != null) AuthErrorAlert(error)
         AppTextField(password, { password = it }, "Nowe hasło", error = passwordError, enabled = !busy, password = true)
         AppTextField(repeat, { repeat = it }, "Powtórz nowe hasło", error = repeatError, enabled = !busy, password = true)
@@ -159,7 +159,7 @@ fun NewPasswordContent(busy: Boolean, error: AuthError?, onBack: () -> Unit, onS
 /** U08. Serwer unieważnił wszystkie sesje, więc dalej jest logowanie. */
 @Composable
 fun ResetDoneContent(onLogin: () -> Unit) {
-    OnboardingLayout("Hasło zmienione", R.raw.design_check_20, "Możesz się zalogować", "Twoje hasło zostało zmienione. Użyj nowego hasła podczas logowania.") {
+    OnboardingLayout("Hasło zmienione", R.drawable.design_check_20, "Możesz się zalogować", "Twoje hasło zostało zmienione. Użyj nowego hasła podczas logowania.") {
         PrimaryButton("Przejdź do logowania", onLogin)
     }
 }

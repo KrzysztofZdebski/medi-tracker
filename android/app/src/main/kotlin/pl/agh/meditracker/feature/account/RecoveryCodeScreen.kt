@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,14 +81,11 @@ fun RecoveryCodeContent(code: RecoveryCode, busy: Boolean, onCopy: () -> Unit, o
     val colors = MaterialTheme.colorScheme
     OnboardingLayout(
         title = "Kod odzyskiwania",
-        icon = R.raw.design_lock_24,
+        icon = R.drawable.design_lock_24,
         headline = "Zapisz kod odzyskiwania",
         body = "To jedyny sposób na odzyskanie danych, jeśli zapomnisz hasła. Zapisz go w bezpiecznym miejscu. Nie pokażemy go ponownie.",
     ) {
-        Surface(
-            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
+        OutlinedCard(Modifier.fillMaxWidth()) {
             // 26 znaków w 7 grupach: dwie stałe linie (4 + 3 grupy), żeby kod nigdy nie łamał się w środku grupy
             val groups = code.display().split("-")
             Column(Modifier.padding(horizontal = 12.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

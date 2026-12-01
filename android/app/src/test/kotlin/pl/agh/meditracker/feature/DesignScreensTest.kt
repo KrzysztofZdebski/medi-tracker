@@ -1,9 +1,6 @@
 package pl.agh.meditracker.feature
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import pl.agh.meditracker.data.catalog.CatalogRepository
 import pl.agh.meditracker.data.repository.MedicationRepository
 import pl.agh.meditracker.feature.addmedication.*
@@ -28,13 +24,13 @@ import pl.agh.meditracker.feature.scanner.ScannerFlow
 import pl.agh.meditracker.feature.today.TodayContent
 import pl.agh.meditracker.feature.today.TodayUiState
 import pl.agh.meditracker.model.*
+import pl.agh.meditracker.screenshot
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
 import java.io.File
 import java.time.*
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = Application::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class)
 class DesignScreensTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val date = LocalDate.now()
@@ -45,17 +41,7 @@ class DesignScreensTest {
         stock = 30, refillThreshold = 5,
     )
 
-    private fun screenshot(name: String) {
-        // captureToImage forces a PixelCopy redraw, which Robolectric cannot dispatch.
-        lateinit var image: Bitmap
-        compose.runOnIdle {
-            val view = WindowInspector.getGlobalWindowViews().last()
-            image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(image))
-        }
-        val directory = File("build/reports/design-screens").apply { mkdirs() }
-        File(directory, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun screenshot(name: String) = compose.screenshot(name)
 
     @Test fun historyEmptyStateOpensToday() {
         var opened = false

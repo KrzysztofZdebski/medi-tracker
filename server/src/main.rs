@@ -1,13 +1,12 @@
-use std::sync::Arc;
+use std::{net::SocketAddr, sync::Arc};
 
 use meditracker_server::{
     app,
-    config::{Config, EmailMode},
+    config::{env, Config},
     init_db,
     limits::Limits,
     mailer::{LogMailer, Mailer, SmtpMailer},
-    maintenance,
-    system_clock, AppState,
+    maintenance, system_clock, AppState,
 };
 
 #[tokio::main]
@@ -20,28 +19,28 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Config::from_env()?;
-    let db = init_db(&config.database_url).await?;
-    let mailer: Arc<dyn Mailer> = match config.email_mode {
-        EmailMode::Log => Arc::new(LogMailer),
-        EmailMode::Smtp => {
-            let need = |v: &Option<String>, name: &str| {
-                v.clone()
-                    .ok_or_else(|| anyhow::anyhow!("{name} is required when EMAIL_MODE=smtp"))
+    let bind: SocketAddr = env("BIND").unwrap_or_else(|| "0.0.0.0:8080".into()).parse()?;
+    let mailer: Arc<dyn Mailer> = match env("EMAIL_MODE").as_deref().unwrap_or("log") {
+        "log" => Arc::new(LogMailer),
+        "smtp" => {
+            let need = |name: &str| {
+                env(name).ok_or_else(|| anyhow::anyhow!("{name} is required when EMAIL_MODE=smtp"))
             };
             Arc::new(SmtpMailer::new(
-                &need(&config.smtp_host, "SMTP_HOST")?,
-                &need(&config.smtp_user, "SMTP_USER")?,
-                &need(&config.smtp_pass, "SMTP_PASS")?,
-                &need(&config.smtp_from, "SMTP_FROM")?,
+                &need("SMTP_HOST")?,
+                &need("SMTP_USER")?,
+                &need("SMTP_PASS")?,
+                &need("SMTP_FROM")?,
             )?)
         }
+        other => anyhow::bail!("EMAIL_MODE must be 'log' or 'smtp', got '{other}'"),
     };
-    let bind = config.bind;
+    let db = init_db(&env("DATABASE_URL").unwrap_or_else(|| "sqlite:meditracker.db".into())).await?;
     let state = AppState {
         db,
         config: Arc::new(config),
         mailer,
-        limits: Arc::new(Limits::new()),
+        limits: Arc::new(Limits::default()),
         clock: system_clock(),
     };
     let backup_dir = std::path::PathBuf::from(

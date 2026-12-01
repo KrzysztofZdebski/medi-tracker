@@ -6,14 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.launch
 import pl.agh.meditracker.R
+import pl.agh.meditracker.core.BusyViewModel
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
+import pl.agh.meditracker.feature.account.AuthError
+import pl.agh.meditracker.feature.account.AuthErrorAlert
 import pl.agh.meditracker.feature.account.AuthLayout
 import pl.agh.meditracker.feature.account.MIN_PASSWORD
+import pl.agh.meditracker.feature.account.passwordError
+import pl.agh.meditracker.feature.account.repeatError
 import pl.agh.meditracker.feature.onboarding.OnboardingLayout
 import pl.agh.meditracker.ui.components.AlertTone
 import pl.agh.meditracker.ui.components.AppAlert
@@ -23,32 +25,17 @@ import pl.agh.meditracker.ui.components.SecondaryButton
 import pl.agh.meditracker.ui.theme.MotionPresence
 
 /** T07: zmiana hasła z poziomu "Moje konto" (spec §6.4). Hasła żyją tylko w polach i w wywołaniu repozytorium. */
-class ChangePasswordViewModel(private val change: suspend (old: CharArray, new: CharArray) -> ApiResult<Unit>) : ViewModel() {
-    var busy by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<ApiError?>(null)
-        private set
-
-    fun clearError() {
-        error = null
-    }
-
+class ChangePasswordViewModel(private val change: suspend (old: CharArray, new: CharArray) -> ApiResult<Unit>) : BusyViewModel<ApiError>(ApiError.Server) {
     fun change(old: CharArray, new: CharArray, onDone: () -> Unit) {
         if (busy) {
             old.fill(' ')
             new.fill(' ')
             return
         }
-        busy = true
-        error = null
-        viewModelScope.launch {
-            try {
-                when (val result = change(old, new)) {
-                    is ApiResult.Ok -> onDone()
-                    is ApiResult.Err -> error = result.error
-                }
-            } finally {
-                busy = false
+        launchOp {
+            when (val result = change(old, new)) {
+                is ApiResult.Ok -> onDone()
+                is ApiResult.Err -> error = result.error
             }
         }
     }
@@ -63,24 +50,23 @@ fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, onBack: () -> Unit,
     val busy = viewModel.busy
     val tooShort = new.length < MIN_PASSWORD
     val mismatch = new != repeat
-    AuthLayout("Zmień hasło", "Ustaw nowe hasło", "Podaj obecne hasło, aby potwierdzić tę zmianę.", onBack, R.raw.design_lock_24) {
+    AuthLayout("Zmień hasło", "Ustaw nowe hasło", "Podaj obecne hasło, aby potwierdzić tę zmianę.", onBack, R.drawable.design_lock_24) {
         MotionPresence(viewModel.error) { error ->
             when (error) {
                 ApiError.InvalidCredentials -> AppAlert("Obecne hasło jest nieprawidłowe", "Sprawdź je i spróbuj ponownie.", AlertTone.Error)
-                ApiError.Network -> AppAlert("Brak połączenia", "Sprawdź połączenie z internetem i spróbuj ponownie.", AlertTone.Error)
                 ApiError.Unauthorized -> AppAlert("Sesja wygasła", "Zaloguj się ponownie, aby zmienić hasło.", AlertTone.Error)
-                else -> AppAlert("Coś poszło nie tak", "Spróbuj ponownie za chwilę.", AlertTone.Error)
+                else -> AuthErrorAlert(if (error == ApiError.Network) AuthError.Network else AuthError.Server)
             }
         }
         AppTextField(current, { current = it }, "Obecne hasło", Modifier, enabled = !busy, password = true)
         AppTextField(
             new, { new = it }, "Nowe hasło", Modifier,
-            error = if (attempted && tooShort) "Hasło musi mieć co najmniej 10 znaków." else null,
+            error = passwordError(attempted, new),
             enabled = !busy, password = true,
         )
         AppTextField(
             repeat, { repeat = it }, "Powtórz nowe hasło", Modifier,
-            error = if (attempted && !tooShort && mismatch) "Hasła muszą być identyczne." else null,
+            error = repeatError(attempted && !tooShort, new, repeat),
             enabled = !busy, password = true,
         )
         PrimaryButton(
@@ -107,7 +93,7 @@ fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, onBack: () -> Unit,
 /** T08. */
 @Composable
 fun PasswordChangedContent(onBack: () -> Unit) {
-    OnboardingLayout("Hasło zmienione", R.raw.design_check_20, "Zmiana zapisana", "Hasło do Twojego konta zostało zmienione. Możesz dalej korzystać z aplikacji.") {
+    OnboardingLayout("Hasło zmienione", R.drawable.design_check_20, "Zmiana zapisana", "Hasło do Twojego konta zostało zmienione. Możesz dalej korzystać z aplikacji.") {
         PrimaryButton("Wróć do mojego konta", onBack)
     }
 }

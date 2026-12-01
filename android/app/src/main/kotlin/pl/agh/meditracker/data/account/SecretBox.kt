@@ -20,12 +20,12 @@ interface SecretBox {
  * Klucz AES-256-GCM w AndroidKeyStore, tworzony przy pierwszym użyciu (nie w konstruktorze, żeby start aplikacji
  * i testy Robolectric nie dotykały Keystore). Wynik `seal` to `iv(12) || szyfrogram+tag`.
  */
-class KeystoreSecretBox(private val alias: String = "meditracker-account") : SecretBox {
+class KeystoreSecretBox : SecretBox {
 
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
-        (keyStore.getKey(alias, null) as SecretKey?)?.let { return it }
-        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        (keyStore.getKey(ALIAS, null) as SecretKey?)?.let { return it }
+        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
@@ -48,6 +48,7 @@ class KeystoreSecretBox(private val alias: String = "meditracker-account") : Sec
     }
 
     private companion object {
+        const val ALIAS = "meditracker-account"
         const val PROVIDER = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_LEN = 12

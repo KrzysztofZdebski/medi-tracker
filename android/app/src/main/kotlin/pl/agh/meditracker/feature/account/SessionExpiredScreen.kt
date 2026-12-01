@@ -15,7 +15,7 @@ import pl.agh.meditracker.ui.components.PrimaryButton
 fun SessionExpiredContent(onBack: (() -> Unit)?, onLogin: () -> Unit) {
     OnboardingLayout(
         title = "Sesja wygasła",
-        icon = R.raw.design_lock_24,
+        icon = R.drawable.design_lock_24,
         headline = "Zaloguj się ponownie",
         body = "Twoja sesja wygasła. Zaloguj się, aby wrócić do swojego planu.",
         onBack = onBack,

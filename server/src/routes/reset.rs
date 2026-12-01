@@ -1,12 +1,12 @@
-use axum::{body::Bytes, extract::State, http::StatusCode, routing::post, Json, Router};
+use axum::{body::Bytes, extract::State, http::StatusCode, Json};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
 use super::{
-    claim_code_attempt, decode_b64, issue_code, normalize_email, parse_json, Kdf, NewCredentials,
-    RecoveryMaterial,
+    claim_code_attempt, decode_b64, issue_code, normalize_email, parse_json, register::accepted, Kdf,
+    NewCredentials, RecoveryMaterial,
 };
 use crate::{
     error::ApiError,
@@ -16,14 +16,6 @@ use crate::{
 
 const PURPOSE: &str = "reset";
 const RESET_TOKEN_TTL_SECS: i64 = 15 * 60;
-
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/auth/reset/request", post(request))
-        .route("/auth/reset/verify", post(verify))
-        .route("/auth/reset/complete", post(complete))
-        .route("/auth/reset/wipe", post(wipe))
-}
 
 #[derive(Deserialize)]
 struct RequestReq {
@@ -58,7 +50,7 @@ struct WipeReq {
 }
 
 /// Always 202 `{}`; a code is mailed only to verified accounts.
-async fn request(
+pub(super) async fn request(
     State(state): State<AppState>,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
@@ -75,11 +67,14 @@ async fn request(
     if let Some(user_id) = user {
         issue_code(&state, &user_id, PURPOSE, &email).await?;
     }
-    Ok((StatusCode::ACCEPTED, Json(json!({}))))
+    Ok(accepted())
 }
 
 /// Exchanges the emailed code for a 15-minute reset token plus slot 2.
-async fn verify(State(state): State<AppState>, body: Bytes) -> Result<Json<Value>, ApiError> {
+pub(super) async fn verify(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
     let req: VerifyReq = parse_json(&body)?;
     let email = normalize_email(&req.email);
     let now = (state.clock)();
@@ -168,7 +163,10 @@ async fn consume_token(
 
 /// Replaces the password slot after proving possession of the recovery code.
 /// A wrong proof leaves the token valid for retries.
-async fn complete(State(state): State<AppState>, body: Bytes) -> Result<StatusCode, ApiError> {
+pub(super) async fn complete(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<StatusCode, ApiError> {
     let req: CompleteReq = parse_json(&body)?;
     let recovery_auth = decode_b64(&req.recovery_auth)?;
     let creds = NewCredentials::parse(&req.kdf, &req.salt_pw, &req.auth_key, &req.slot1)?;
@@ -186,14 +184,7 @@ async fn complete(State(state): State<AppState>, body: Bytes) -> Result<StatusCo
 
     let mut tx = state.db.begin().await?;
     consume_token(&mut tx, &token_hash, now).await?;
-    sqlx::query("UPDATE users SET salt_pw = ?, kdf = ?, auth_hash = ?, slot1 = ? WHERE id = ?")
-        .bind(&creds.salt_pw)
-        .bind(&creds.kdf)
-        .bind(&creds.auth_hash)
-        .bind(&creds.slot1)
-        .bind(&user_id)
-        .execute(&mut *tx)
-        .await?;
+    creds.apply(&mut tx, &user_id).await?;
     sqlx::query("DELETE FROM sessions WHERE user_id = ?")
         .bind(&user_id)
         .execute(&mut *tx)
@@ -204,7 +195,10 @@ async fn complete(State(state): State<AppState>, body: Bytes) -> Result<StatusCo
 
 /// Reset without the recovery code: new key material, backup blob deleted (the version
 /// counter stays so later uploads keep a monotonic base), all sessions revoked.
-async fn wipe(State(state): State<AppState>, body: Bytes) -> Result<StatusCode, ApiError> {
+pub(super) async fn wipe(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<StatusCode, ApiError> {
     let req: WipeReq = parse_json(&body)?;
     let creds = NewCredentials::parse(&req.kdf, &req.salt_pw, &req.auth_key, &req.slot1)?;
     let recovery = RecoveryMaterial::parse(&req.slot2, &req.recovery_auth)?;
@@ -226,12 +220,10 @@ async fn wipe(State(state): State<AppState>, body: Bytes) -> Result<StatusCode, 
     .bind(&user_id)
     .execute(&mut *tx)
     .await?;
-    sqlx::query(
-        "UPDATE backups SET nonce = NULL, ciphertext = NULL, updated_at = NULL WHERE user_id = ?",
-    )
-    .bind(&user_id)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query("UPDATE backups SET nonce = NULL, ciphertext = NULL WHERE user_id = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM sessions WHERE user_id = ?")
         .bind(&user_id)
         .execute(&mut *tx)

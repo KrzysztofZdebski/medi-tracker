@@ -1,8 +1,5 @@
 package pl.agh.meditracker.feature
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,32 +10,23 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import pl.agh.meditracker.data.account.AfterLogin
+import pl.agh.meditracker.data.account.NeedsChoice
+import pl.agh.meditracker.reminder.TestApp
 import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.crypto.RecoveryCode
 import pl.agh.meditracker.feature.account.*
 import pl.agh.meditracker.feature.onboarding.WelcomeContent
+import pl.agh.meditracker.screenshot
 import pl.agh.meditracker.ui.navigation.AppNavHost
 import pl.agh.meditracker.ui.theme.MediTrackerTheme
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w412dp-h859dp-mdpi", application = NavigationTestApp::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class)
 class AccountScreensTest {
     @get:org.junit.Rule val drainWrites = pl.agh.meditracker.data.user.DrainAppWritesRule()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun screenshot(name: String) {
-        compose.runOnIdle {
-            val view = WindowInspector.getGlobalWindowViews().last()
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val directory = File("build/reports/design-screens").apply { mkdirs() }
-            File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
+    private fun screenshot(name: String) = compose.screenshot(name)
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent { MediTrackerTheme { content() } }
 
@@ -259,7 +247,7 @@ class AccountScreensTest {
 
     @Test fun restoreChoiceSheetDefaultsToRestoreForOtherAccount() {
         val choices = mutableListOf<Boolean>()
-        show { RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = true), false, null, {}) { choices += it } }
+        show { RestoreChoiceSheet(NeedsChoice(fromOtherAccount = true), false, null, {}) { choices += it } }
         compose.onNodeWithText("innego konta", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Zachowaj dane z tego telefonu").assertIsDisplayed()
         // domyślny (główny, wyższy) przycisk to „przywróć”
@@ -273,7 +261,7 @@ class AccountScreensTest {
 
     @Test fun restoreChoiceSheetWordingWithoutBackup() {
         val choices = mutableListOf<Boolean>()
-        show { RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = true, accountHasBackup = false), false, null, {}) { choices += it } }
+        show { RestoreChoiceSheet(NeedsChoice(fromOtherAccount = true, accountHasBackup = false), false, null, {}) { choices += it } }
         compose.onNodeWithText("Zacznij z pustym kontem").assertIsDisplayed()
         compose.onNodeWithText("Przenieś dane z tego telefonu na konto").assertIsDisplayed()
         compose.onNodeWithText("Przywróć dane z konta").assertDoesNotExist()
@@ -284,7 +272,7 @@ class AccountScreensTest {
     }
 
     @Test fun restoreChoiceSheetShowsErrorAndStaysOpen() {
-        show { RestoreChoiceSheet(AfterLogin.NeedsChoice(fromOtherAccount = false), false, ApiError.UnreadableBackup, {}) {} }
+        show { RestoreChoiceSheet(NeedsChoice(fromOtherAccount = false), false, ApiError.UnreadableBackup, {}) {} }
         compose.onNodeWithText("Nie udało się odczytać kopii z konta. Dane na telefonie pozostały bez zmian.").assertIsDisplayed()
         compose.onNodeWithText("Przywróć dane z konta").assertIsDisplayed()
         screenshot("account-restore-choice-error")

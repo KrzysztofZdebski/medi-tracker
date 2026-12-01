@@ -12,7 +12,6 @@ import sys
 
 MIN_SUPPLEMENTS = 5000  # ponytail: ochrona przed uciętym zrzutem, nie nadpisujemy wtedy poprzedniego pliku
 TAG = 'en:dietary-supplements'
-COLUMNS = ('code', 'name', 'brand', 'quantity', 'postac', 'ilosc', 'jednostka')
 
 # kolejność ma znaczenie: pierwsza pasująca postać wygrywa
 FORMS = [

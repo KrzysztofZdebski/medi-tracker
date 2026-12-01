@@ -3,9 +3,8 @@ package pl.agh.meditracker.calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import pl.agh.meditracker.model.DoseUnit
+import pl.agh.meditracker.metformin
 import pl.agh.meditracker.model.Medication
-import pl.agh.meditracker.model.Schedule
 import java.time.DayOfWeek
 import java.time.DayOfWeek.FRIDAY
 import java.time.DayOfWeek.MONDAY
@@ -28,10 +27,7 @@ private fun med(
     days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     startDate: LocalDate = start,
     endDate: LocalDate? = null,
-) = Medication(
-    id = id, name = name, strength = "500 mg", form = "tabletki", unit = DoseUnit.Tablet,
-    schedule = Schedule(1, days, times, startDate, endDate), stock = 30, refillThreshold = 5,
-)
+) = metformin(startDate, times, days, name = name, id = id, endDate = endDate)
 
 private fun millis(at: LocalDateTime) = at.atZone(zone).toInstant().toEpochMilli()
 

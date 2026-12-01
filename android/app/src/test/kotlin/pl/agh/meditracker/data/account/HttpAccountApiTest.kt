@@ -20,7 +20,6 @@ import pl.agh.meditracker.data.account.api.ApiError
 import pl.agh.meditracker.data.account.api.ApiResult
 import pl.agh.meditracker.data.account.api.Credentials
 import pl.agh.meditracker.data.account.api.HttpAccountApi
-import pl.agh.meditracker.data.account.api.PutOutcome
 import pl.agh.meditracker.data.account.api.RegisterRequest
 import pl.agh.meditracker.data.account.crypto.EncryptedBlob
 import pl.agh.meditracker.data.account.crypto.KdfParams
@@ -62,7 +61,6 @@ class HttpAccountApiTest {
         assertEquals("u1", ok.userId)
         assertArrayEquals(slot1, ok.slot1)
         assertEquals(7L, ok.epoch)
-        assertNull(ok.backupVersion)
         val req = server.takeRequest()
         assertEquals("/auth/login", req.path)
         val body = JSONObject(req.body.readUtf8())
@@ -100,10 +98,10 @@ class HttpAccountApiTest {
     }
 
     @Test
-    fun putBackupConflictReturnsConflictOutcome() = runBlocking {
+    fun putBackupConflictReturnsConflictError() = runBlocking {
         server.enqueue(json(409, """{"error":"conflict","epoch":5,"version":12}"""))
         val r = api.putBackup("t", 4, 11, EncryptedBlob(ByteArray(12), ByteArray(3)))
-        assertEquals(PutOutcome.Conflict(5, 12), (r as ApiResult.Ok).value)
+        assertEquals(ApiError.Conflict, errOf(r))
         val body = JSONObject(server.takeRequest().body.readUtf8())
         assertEquals(4L, body.getLong("epoch"))
         assertEquals(11L, body.getLong("base_version"))
@@ -114,7 +112,7 @@ class HttpAccountApiTest {
         server.enqueue(json(200, """{"version":1}"""))
         val blob = EncryptedBlob(byteArrayOf(1), byteArrayOf(2, 3))
         val r = api.putBackup("t", 1, null, blob)
-        assertEquals(PutOutcome.Saved(1), (r as ApiResult.Ok).value)
+        assertEquals(ApiResult.Ok(1L), r)
         val req = server.takeRequest()
         assertEquals("PUT", req.method)
         assertEquals("/backup", req.path)
@@ -125,17 +123,16 @@ class HttpAccountApiTest {
 
     @Test
     fun getBackupWithoutCiphertextHasNullBlob() = runBlocking {
-        server.enqueue(json(200, """{"version":3,"epoch":2,"nonce":null,"ciphertext":null,"updated_at":null}"""))
+        server.enqueue(json(200, """{"version":3,"epoch":2,"nonce":null,"ciphertext":null}"""))
         val rb = (api.getBackup("t") as ApiResult.Ok).value
         assertEquals(3L, rb.version)
-        assertEquals(2L, rb.epoch)
         assertNull(rb.blob)
     }
 
     @Test
     fun getBackupParsesBlob() = runBlocking {
         server.enqueue(
-            json(200, """{"version":3,"epoch":2,"nonce":"${b64(byteArrayOf(1, 2))}","ciphertext":"${b64(byteArrayOf(5, 6, 7))}","updated_at":1}""")
+            json(200, """{"version":3,"epoch":2,"nonce":"${b64(byteArrayOf(1, 2))}","ciphertext":"${b64(byteArrayOf(5, 6, 7))}"}""")
         )
         val rb = (api.getBackup("t") as ApiResult.Ok).value
         assertArrayEquals(byteArrayOf(1, 2), rb.blob!!.nonce)
@@ -163,7 +160,7 @@ class HttpAccountApiTest {
     @Test
     fun getRetriesOnceOnIoException() = runBlocking {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
-        server.enqueue(json(200, """{"version":null,"epoch":1,"nonce":null,"ciphertext":null,"updated_at":null}"""))
+        server.enqueue(json(200, """{"version":null,"epoch":1,"nonce":null,"ciphertext":null}"""))
         assertTrue(api.getBackup("t") is ApiResult.Ok)
         assertEquals(2, server.requestCount)
     }

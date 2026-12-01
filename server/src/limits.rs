@@ -9,10 +9,6 @@ pub struct Limits {
 }
 
 impl Limits {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Allows at most `max` calls per `per_secs` window for `key`; `now` is unix seconds.
     pub fn check(&self, key: &str, max: u32, per_secs: i64, now: i64) -> Result<(), ApiError> {
         let mut map = self.hits.lock().unwrap();
@@ -32,7 +28,7 @@ mod tests {
 
     #[test]
     fn blocks_after_max_and_recovers_after_window() {
-        let l = Limits::new();
+        let l = Limits::default();
         assert!(l.check("k", 2, 60, 100).is_ok());
         assert!(l.check("k", 2, 60, 101).is_ok());
         assert_eq!(l.check("k", 2, 60, 102), Err(ApiError::RateLimited));
