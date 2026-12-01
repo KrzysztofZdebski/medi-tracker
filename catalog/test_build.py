@@ -12,11 +12,6 @@ XML = """<?xml version="1.0" encoding="UTF-8"?>
   <produktLeczniczy nazwaProduktu="Apap" rodzajPreparatu="ludzki" nazwaPowszechnieStosowana="Paracetamolum"
       nazwaPoprzedniaProduktu="brak" moc="500 mg" nazwaPostaciFarmaceutycznej="Tabletki" podmiotOdpowiedzialny="US Pharmacia"
       typProcedury="NAR" ulotka="https://x/649/leaflet" charakterystyka="" id="100006494">
-    <kodyATC><kodATC>N02BE01</kodATC></kodyATC>
-    <substancjeCzynne>
-      <substancjaCzynna nazwaSubstancji="Paracetamolum" iloscSubstancji="500" jednostkaMiaryIlosciSubstancji="mg"
-          iloscPreparatu="" jednostkaMiaryIlosciPreparatu="" innyOpisIlosci=""/>
-    </substancjeCzynne>
     <opakowania>
       <opakowanie kodGTIN="5909990296026" kategoriaDostepnosci="OTC" skasowane="NIE" numerEu="" id="962">
         <jednostkiOpakowania>
@@ -50,12 +45,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:  # Windows tr
     assert q(scan, '05050459002044') == [('Apap', '60 tabl.', 'zgoda_prezesa')]
     assert q(scan, '05909990296033') == [('Apap', '4 fiol. 0,5 ml', 'rpl')], 'wykreślone opakowania zostają'
     assert q(scan, '05909990000001') == [], 'bez weterynaryjnych'
-    assert q('SELECT id, nazwa_powszechna, chpl_url FROM produkt') == [(649, 'Paracetamolum', None)]
-    assert q('SELECT ilosc, jednostka, skasowane FROM opakowanie ORDER BY id') == [(60.0, 'tabl.', 0), (4.0, 'fiol.', 1)]
-    assert q('SELECT ilosc FROM substancja') == [('500 mg',)]
-    assert q('SELECT kod FROM atc') == [('N02BE01',)]
-    assert q('PRAGMA user_version') == [(1,)]
-    assert q("SELECT key FROM meta WHERE key LIKE '%off%'") == [], 'bez OFF meta jak dotychczas'
+    assert q('SELECT * FROM produkt') == [(649, 'Apap', '500 mg', 'Tabletki', 'US Pharmacia')]
+    assert q('SELECT ilosc, skasowane FROM opakowanie ORDER BY id') == [(60.0, 0), (4.0, 1)]
+    assert q("SELECT value FROM meta WHERE key = 'stan_na_dzien'") == [('2026-10-22',)]
+    assert q("SELECT value FROM meta WHERE key = 'zrodlo'") == [
+        ('Rejestr Produktów Leczniczych, URPL / Centrum e-Zdrowia, licencja CC BY 4.0',)], 'bez OFF sama atrybucja RPL'
     assert q('SELECT count(*) FROM produkt WHERE id < 0') == [(0,)]
     db.close()
 
@@ -107,6 +101,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert not Path(f'{tsv}.tmp').exists()
     off.main(src, tsv, minimum=1)
     assert len(tsv.read_text(encoding='utf-8').splitlines()) == 6
+    with open(tsv, 'ab') as f:  # powtórzony GTIN w pliku: build ma go pominąć, nie wywrócić się
+        f.write(tsv.read_bytes().splitlines(keepends=True)[0])
 
     # --- build z OFF ---
     xml, db_path, db_bad = Path(d, 'in.xml'), Path(d, 'out.sqlite'), Path(d, 'bad.sqlite')
@@ -120,14 +116,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert q('SELECT count(*) FROM kod WHERE zrodlo = ?', 'off') == [(5,)]
     assert q('SELECT count(*) FROM produkt WHERE id < 0') == [(5,)]
     assert q('SELECT count(*) FROM opakowanie WHERE id < 0 AND id = produkt_id') == [(5,)]
-    assert q('SELECT id, nazwa, moc, postac, podmiot, procedura FROM produkt WHERE id = ?', -4006381333931) == [
-        (-4006381333931, 'Vitamin C 60 capsules', None, 'Kapsułki', 'Acme', 'OFF')]
-    assert q('SELECT zawartosc, ilosc, jednostka, skasowane FROM opakowanie WHERE id = ?', -4006381333931) == [
-        ('60 capsules', 60.0, 'kaps.', 0)]
+    assert q('SELECT * FROM produkt WHERE id = ?', -4006381333931) == [
+        (-4006381333931, 'Vitamin C 60 capsules', None, 'Kapsułki', 'Acme')]
+    assert q('SELECT zawartosc, ilosc, skasowane FROM opakowanie WHERE id = ?', -4006381333931) == [
+        ('60 capsules', 60.0, 0)]
     assert q('SELECT zawartosc, ilosc FROM opakowanie WHERE id = ?', -4902430747059) == [('', None)]
     meta = dict(q('SELECT key, value FROM meta'))
     assert meta['zrodlo'].startswith('Rejestr Produktów Leczniczych') and 'ODbL 1.0' in meta['zrodlo'], meta
-    assert meta['produkty_off'] == '5' and len(meta['off_stan']) == 10, meta
+    assert set(meta) == {'stan_na_dzien', 'zrodlo'}, meta
     assert q('SELECT count(*) FROM produkt WHERE id > 0') == [(1,)]
     db.close()
 
@@ -138,6 +134,6 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         assert build(xml, db_bad, bad) == (1, '2026-10-22')
         db = sqlite3.connect(db_bad)
         assert db.execute('SELECT count(*) FROM produkt WHERE id < 0').fetchall() == [(0,)]
-        assert db.execute("SELECT count(*) FROM meta WHERE key LIKE '%off%'").fetchall() == [(0,)]
+        assert db.execute("SELECT count(*) FROM meta WHERE value LIKE '%Open Food Facts%'").fetchall() == [(0,)]
         db.close()
 print('ok')
