@@ -83,14 +83,15 @@ fun HistoryContent(state: HistoryUiState, onOpenToday: () -> Unit, onFilter: (Hi
 @Composable
 fun HistoryCard(entries: List<HistoryEntry>) {
     val colors = MaterialTheme.colorScheme
-    OutlinedCard {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            entries.forEachIndexed { index, entry ->
-                if (index > 0) HorizontalDivider(color = colors.outlineVariant)
-                val style = statusStyle(entry.status)
-                // wpis to jeden węzeł TalkBack: „08:00 · Metformina, 1 tabletka · Przyjęto”; ikona stanu jest ozdobna,
-                // bo stan jest w tekście
-                Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // wpisy zostają osobnymi pozycjami czytnika, więc karta ich nie scala (PlainOutlinedCard)
+    PlainOutlinedCard { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+            val style = statusStyle(entry.status)
+            // wpis to jeden węzeł TalkBack: „08:00 · Metformina, 1 tabletka · Przyjęto” i czas zapisu;
+            // ikona stanu jest ozdobna, bo stan jest w tekście
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(Modifier.size(40.dp), shape = CircleShape, color = style.container) {
                         Box(contentAlignment = Alignment.Center) {
                             DesignIcon(style.icon, 20.dp, tint = style.content)
@@ -107,7 +108,7 @@ fun HistoryCard(entries: List<HistoryEntry>) {
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable

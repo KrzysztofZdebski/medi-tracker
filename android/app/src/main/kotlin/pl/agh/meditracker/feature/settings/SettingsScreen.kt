@@ -105,9 +105,7 @@ fun SettingsContent(
 }
 
 @Composable
-internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth(), content = content)
-}
+internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) = PlainOutlinedCard(content = content)
 
 @Composable
 private fun SettingRow(@DrawableRes icon: Int, title: String, subtitle: String, onClick: () -> Unit) {

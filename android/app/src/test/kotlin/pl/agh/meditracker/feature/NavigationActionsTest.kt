@@ -44,10 +44,22 @@ class NavigationActionsTest {
         compose.onNodeWithText("mediTracker").assertIsDisplayed()
     }
 
+    // ponowny wybór bieżącej zakładki podmieniał wpis nawigacji: ViewModel czyszczony, ekran zamrożony
+    @Test fun reselectingCurrentTabKeepsScreenLive() {
+        addMedication()
+        compose.setContent { MediTrackerTheme { AppNavHost(true, {}) } }
+        for (tab in listOf("Leki", "Historia", "Ustawienia", "Dzisiaj")) {
+            compose.onNode(hasText(tab) and hasClickAction()).performClick()
+            compose.onNode(hasText(tab) and hasClickAction()).performClick()
+        }
+        compose.onNode(hasText("Przyjmij") and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("Zapisano przyjęcie").assertIsDisplayed()
+    }
+
     @Test fun completedDoseStatusOpensMedicationDetails() {
         addMedication(DoseStatus.Taken)
         compose.setContent { MediTrackerTheme { AppNavHost(true, {}) } }
-        compose.onNodeWithText("Przyjęto").performScrollTo().performClick()
+        compose.onNodeWithText("Przyjęto", useUnmergedTree = true).performScrollTo().performClick()
         compose.onNodeWithText("Szczegóły leku").assertIsDisplayed()
     }
 
@@ -83,7 +95,7 @@ class NavigationActionsTest {
     @Test fun removingFromDetailsOpenedFromTodayGoesToMedicationsTab() {
         addMedication(DoseStatus.Taken)
         compose.setContent { MediTrackerTheme { AppNavHost(true, {}) } }
-        compose.onNodeWithText("Przyjęto").performScrollTo().performClick()
+        compose.onNodeWithText("Przyjęto", useUnmergedTree = true).performScrollTo().performClick()
         removeInDetailsAndUndo()
     }
 

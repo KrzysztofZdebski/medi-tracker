@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
 import pl.agh.meditracker.ui.components.AppTextButton
@@ -35,7 +36,8 @@ fun WelcomeContent(onCreateAccount: () -> Unit, onLogin: () -> Unit, onSkip: () 
         body = "Zaplanuj przyjmowanie leków, pilnuj zapasu i miej swój dziennik zawsze pod ręką.",
     ) {
         Spacer(Modifier.height(8.dp))
-        OutlinedCard(Modifier.fillMaxWidth()) {
+        // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant (ReadingOrder.kt w testach)
+        OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 features.forEach { (icon, text) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

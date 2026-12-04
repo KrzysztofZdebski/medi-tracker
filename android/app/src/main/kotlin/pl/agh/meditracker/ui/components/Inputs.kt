@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,15 +126,9 @@ fun AppTextField(
                                 inner()
                             }
                         }
+                        // miejsce na przycisk „Pokaż hasło”, który leży nad polem (niżej)
                         if (password) {
-                            IconButton(onClick = { revealed = !revealed }, enabled = enabled) {
-                                DesignIcon(
-                                    if (revealed) R.drawable.design_eye_off_24 else R.drawable.design_eye_24,
-                                    24.dp,
-                                    if (revealed) "Ukryj hasło" else "Pokaż hasło",
-                                    tint = colors.onSurfaceVariant,
-                                )
-                            }
+                            Spacer(Modifier.size(48.dp))
                         } else if (trailingIcon != null) {
                             // ozdobna: rodzaj pola (lista, data) wynika z etykiety i roli przycisku
                             DesignIcon(trailingIcon, 24.dp, tint = colors.onSurfaceVariant)
@@ -140,6 +136,20 @@ fun AppTextField(
                     }
                 },
             )
+            // Przycisk obok pola, nie w nim: element fokusu w środku innego gubi kolejność w starszych czytnikach
+            // (Voice Assistant), patrz ReadingOrder.kt w testach
+            if (password) {
+                Box(Modifier.matchParentSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    IconButton(onClick = { revealed = !revealed }, enabled = enabled) {
+                        DesignIcon(
+                            if (revealed) R.drawable.design_eye_off_24 else R.drawable.design_eye_24,
+                            24.dp,
+                            if (revealed) "Ukryj hasło" else "Pokaż hasło",
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             if (picker && onClick != null) {
                 val shown = value.ifEmpty { placeholder.orEmpty() }
                 Box(
@@ -208,28 +218,32 @@ fun TimeChip(
     time: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onEdit: (() -> Unit)? = null,
+    editable: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 64.dp),
+        // bezokolicznik, bo TalkBack czyta „Kliknij dwukrotnie, aby …”
+        modifier = modifier.heightIn(min = 64.dp).then(
+            if (editable) Modifier.semantics { onClick(label = "edytować godzinę") { onClick(); true } } else Modifier,
+        ),
         shape = MaterialTheme.shapes.small,
         color = colors.surface,
         contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = if (onEdit != null) 4.dp else 16.dp),
+            Modifier.padding(start = 16.dp, end = if (editable) 4.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DesignIcon(R.drawable.design_clock_24, 24.dp, tint = colors.primary)
             Text(time, style = MaterialTheme.typography.labelLarge)
-            if (onEdit != null) {
-                // 48 dp: minimalny obszar dotyku; opis z godziną, bo przycisków „Edytuj” jest kilka
-                IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                    DesignIcon(R.drawable.design_edit_20, 20.dp, "Edytuj godzinę $time", tint = colors.onSurfaceVariant)
+            if (editable) {
+                // ozdobna: cały kafelek zmienia godzinę. Osobny przycisk w klikalnym kafelku gubi kolejność
+                // w starszych czytnikach (Voice Assistant), patrz ReadingOrder.kt w testach
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    DesignIcon(R.drawable.design_edit_20, 20.dp, tint = colors.onSurfaceVariant)
                 }
             }
         }

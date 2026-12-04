@@ -326,6 +326,9 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch() =
     initialState.destination.route?.substringBefore('?') in tabs && targetState.destination.route?.substringBefore('?') in tabs
 
 private fun NavHostController.openTab(tab: String) {
+    // bieżąca zakładka: nic. navigate z launchSingleTop podmieniłby wpis i wyczyścił ViewModel ekranu, który zostaje
+    // na wierzchu ze starym stanem (np. „Przyjmij” zapisywało dawkę, a Dzisiaj się nie odświeżało)
+    if (currentDestination?.route?.substringBefore('?') == tab) return
     if (tab == "today") {
         if (!popBackStack("today", inclusive = false)) navigate("today") { launchSingleTop = true }
         return

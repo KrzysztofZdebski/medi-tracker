@@ -60,7 +60,7 @@ fun DosageStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 state.times.forEachIndexed { index, time ->
-                    TimeChip(formatTime(time), { viewModel.editTime(index) }, onEdit = { viewModel.editTime(index) })
+                    TimeChip(formatTime(time), { viewModel.editTime(index) }, editable = true)
                 }
             }
             // błąd walidacji ogłaszany od razu po próbie przejścia dalej

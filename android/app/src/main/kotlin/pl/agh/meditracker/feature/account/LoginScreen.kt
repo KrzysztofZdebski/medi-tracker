@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
@@ -104,7 +105,8 @@ fun LoginContent(
                 AppTextField(password, { password = it }, "Hasło", password = true)
                 PrimaryButton("Zaloguj się", { submit() })
                 AppTextButton("Nie pamiętasz hasła?", onForgotPassword, Modifier.align(Alignment.CenterHorizontally))
-                OutlinedCard(Modifier.fillMaxWidth()) {
+                // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant
+                OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Pierwszy raz w mediTracker?", style = MaterialTheme.typography.titleMedium)
                         Text(

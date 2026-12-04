@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.ui.components.AppBottomSheet
 import pl.agh.meditracker.ui.components.AppTextButton
 import pl.agh.meditracker.ui.components.DestructiveButton
+import pl.agh.meditracker.ui.components.PlainOutlinedCard
 import pl.agh.meditracker.ui.components.PrimaryButton
 import pl.agh.meditracker.ui.components.SecondaryButton
 import java.time.Instant
@@ -103,7 +104,8 @@ fun DateStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
     StepColumn {
         Caption(if (end) "Data zakończenia" else "Data rozpoczęcia")
         Text(selected?.let(::formatLongDate) ?: "Bez daty zakończenia", style = MaterialTheme.typography.headlineMedium)
-        OutlinedCard(Modifier.fillMaxWidth()) {
+        // kalendarz to przyciski dni i teksty: karta bez własnego węzła (PlainOutlinedCard)
+        PlainOutlinedCard {
             DatePicker(
                 state = picker,
                 title = null,
