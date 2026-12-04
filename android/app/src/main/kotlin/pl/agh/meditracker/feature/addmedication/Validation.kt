@@ -34,7 +34,7 @@ fun unitForForm(form: String?): DoseUnit {
         "żel" in text -> DoseUnit.Gummy
         "prosz" in text -> DoseUnit.Scoop
         listOf("płyn", "syrop", "roztw", "zawies", "ml").any { it in text } -> DoseUnit.Ml
-        else -> DoseUnit.Tablet
+        else -> DoseUnit.Dose
     }
 }
 

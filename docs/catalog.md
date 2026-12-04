@@ -62,7 +62,7 @@ Suplementy to produkty z OFF z kategorią dokładnie `en:dietary-supplements`, w
 
 | Tabela | Wartości dla suplementu |
 |---|---|
-| `produkt` | `id = -GTIN14` (**ujemne**, nie koliduje z dodatnimi ID z RPL), `nazwa` (z `product_name`, w razie braku `generic_name`, potem marka), `podmiot` = marka (pierwsza z `brands`), `postac` zgadnięta z nazwy i ilości (`Kapsułki`, `Tabletki`, `Żelki`, `Proszek`, `Krople`, `Płyn`, albo NULL), `moc` NULL |
+| `produkt` | `id = -GTIN14` (**ujemne**, nie koliduje z dodatnimi ID z RPL), `nazwa` (z `product_name`, w razie braku `generic_name`; bez obu produkt jest pomijany, bo marka to nie nazwa, a zapytanie na żywo znajdzie nazwę polską), `podmiot` = marka (pierwsza z `brands`), `postac` zgadnięta z nazwy i ilości (`Kapsułki`, `Tabletki`, `Żelki`, `Proszek`, `Krople`, `Płyn`, albo NULL), `moc` NULL |
 | `opakowanie` | `id = produkt_id = -GTIN14`, `zawartosc` = pole `quantity` z OFF (albo `''`), `ilosc` tylko gdy `quantity` mówi „60 capsules”, „30 tabs” itp., `skasowane = 0` |
 | `kod` | (`gtin14`, `-GTIN14`, `'off'`) |
 
@@ -81,7 +81,7 @@ Rejestr Produktów Leczniczych, URPL / Centrum e-Zdrowia, licencja CC BY 4.0; su
 - **Rodzaj produktu.** Trafienie z `kod.zrodlo = 'off'` to suplement (`MedicationKind.Supplement`), każde inne to lek. Rodzaj wybiera też użytkownik w formularzu danych („Lek” / „Suplement”) i zapisuje przy produkcie (`kind` w `medication`, `med_kind` w historii; Room wersja 2, `MIGRATION_1_2`, stare wiersze to leki). Suplement nie ma obowiązkowej mocy (w bazie zostaje pusty ciąg), a z `opakowanie.zawartosc` w rodzaju „120 g” aplikacja nie zgaduje zapasu: bierze `opakowanie.ilosc` albo domyślne 30.
 - **Pierwszeństwo przy powtórzonym GTIN.** Zapytanie bierze jeden wiersz i preferuje opakowanie niewykreślone (`ORDER BY o.skasowane LIMIT 1`).
 - **Aktualizacja katalogu.** Telefon pobiera plik, gdy zmieni się `sha256` z `version.json`, a nie tylko `stan_na_dzien` (katalog z suplementami ma tę samą datę RPL co poprzedni).
-- **Zapytanie na żywo.** Gdy kodu nie ma w lokalnym katalogu, aplikacja pyta Open Food Facts: `GET https://world.openfoodfacts.org/api/v2/product/{ean}?fields=product_name,brands,quantity`, z nagłówkiem `User-Agent: mediTracker/<wersja> (Android)` i limitem 8 s na całe wywołanie. Wychodzi tylko zeskanowany kod, ale serwis widzi adres IP urządzenia (informuje o tym „O aplikacji”). Wynik (`status = 1` i niepusta nazwa) to suplement z oznaczeniem „Dane z Open Food Facts (baza społecznościowa)”; każdy inny wynik lub błąd to „Nie znaleziono produktu”. Wynik nie jest nigdzie zapamiętywany. Implementacja: `data/catalog/OpenFoodFactsClient.kt`.
+- **Zapytanie na żywo.** Gdy kodu nie ma w lokalnym katalogu, aplikacja pyta Open Food Facts: `GET https://world.openfoodfacts.org/api/v2/product/{ean}?fields=product_name_pl,product_name,brands,quantity`, z nagłówkiem `User-Agent: mediTracker/<wersja> (Android)` i limitem 8 s na całe wywołanie. Wychodzi tylko zeskanowany kod, ale serwis widzi adres IP urządzenia (informuje o tym „O aplikacji”). Nazwa to `product_name_pl`, a gdy pusta, `product_name`. Wynik (`status = 1` i niepusta nazwa) to suplement z oznaczeniem „Dane z Open Food Facts (baza społecznościowa)”; każdy inny wynik lub błąd to „Nie znaleziono produktu”. Wynik nie jest nigdzie zapamiętywany. Implementacja: `data/catalog/OpenFoodFactsClient.kt`.
 
 ## Pipeline
 

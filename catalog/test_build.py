@@ -79,13 +79,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     src.write_bytes(dump_gz)
     rows, stats = off.extract(src)
     assert [r[0] for r in rows] == ['04006381333931', '05909990296026', '00000096385074', '05901234123457',
-                                    '04902430747059', '04012345678901'], rows
-    assert stats == {'tag': 1, 'kod': 5, 'nazwa': 1, 'duplikat': 1}, stats
+                                    '04012345678901'], rows
+    assert stats == {'tag': 1, 'kod': 5, 'nazwa': 2, 'duplikat': 1}, stats
     by = {r[0]: r for r in rows}
     assert by['04006381333931'] == ('04006381333931', 'Vitamin C 60 capsules', 'Acme', '60 capsules', 'Kapsułki', '60', 'kaps.')
     assert by['00000096385074'][4:] == ('Tabletki', '30', 'tabl.')
     assert by['05901234123457'][1:] == ('Generic z opisu', '', 'Gummies 90 g', 'Żelki', '', ''), 'nazwa z generic_name'
-    assert by['04902430747059'][1:3] == ('Tylko Marka', 'Tylko Marka'), 'nazwa z marki'
     assert by['04012345678901'][4:] == ('', '', ''), 'brak postaci bez słowa kluczowego'
     assert off.form_of('Whey powder', '') == 'Proszek' and off.form_of('Vit D', '10 ml') == 'Płyn'
     assert off.form_of('Omega krople', '') == 'Krople' and off.form_of('Herbata html', '') == ''
@@ -93,14 +92,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
 
     tsv.write_text('stary', encoding='utf-8')
     try:
-        off.main(src, tsv)  # tylko 6 suplementów < MIN_SUPPLEMENTS
+        off.main(src, tsv)  # tylko 5 suplementów < MIN_SUPPLEMENTS
         raise AssertionError('powinno zakończyć się błędem')
     except SystemExit:
         pass
     assert tsv.read_text(encoding='utf-8') == 'stary', 'poprzedni plik nietknięty'
     assert not Path(f'{tsv}.tmp').exists()
     off.main(src, tsv, minimum=1)
-    assert len(tsv.read_text(encoding='utf-8').splitlines()) == 6
+    assert len(tsv.read_text(encoding='utf-8').splitlines()) == 5
     with open(tsv, 'ab') as f:  # powtórzony GTIN w pliku: build ma go pominąć, nie wywrócić się
         f.write(tsv.read_bytes().splitlines(keepends=True)[0])
 
@@ -113,14 +112,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert q(scan, '04006381333931') == [('Vitamin C 60 capsules', '60 capsules', 'off')]
     assert q(scan, '00000096385074') == [('Magnez', '30 tabs', 'off')]
     assert q(scan, '05909990296026') == [('Apap', '60 tabl.', 'rpl')], 'GTIN z RPL nie jest dublowany'
-    assert q('SELECT count(*) FROM kod WHERE zrodlo = ?', 'off') == [(5,)]
-    assert q('SELECT count(*) FROM produkt WHERE id < 0') == [(5,)]
-    assert q('SELECT count(*) FROM opakowanie WHERE id < 0 AND id = produkt_id') == [(5,)]
+    assert q('SELECT count(*) FROM kod WHERE zrodlo = ?', 'off') == [(4,)]
+    assert q('SELECT count(*) FROM produkt WHERE id < 0') == [(4,)]
+    assert q('SELECT count(*) FROM opakowanie WHERE id < 0 AND id = produkt_id') == [(4,)]
     assert q('SELECT * FROM produkt WHERE id = ?', -4006381333931) == [
         (-4006381333931, 'Vitamin C 60 capsules', None, 'Kapsułki', 'Acme')]
     assert q('SELECT zawartosc, ilosc, skasowane FROM opakowanie WHERE id = ?', -4006381333931) == [
         ('60 capsules', 60.0, 0)]
-    assert q('SELECT zawartosc, ilosc FROM opakowanie WHERE id = ?', -4902430747059) == [('', None)]
+    assert q('SELECT zawartosc, ilosc FROM opakowanie WHERE id = ?', -5901234123457) == [('Gummies 90 g', None)]
     meta = dict(q('SELECT key, value FROM meta'))
     assert meta['zrodlo'].startswith('Rejestr Produktów Leczniczych') and 'ODbL 1.0' in meta['zrodlo'], meta
     assert set(meta) == {'stan_na_dzien', 'zrodlo'}, meta

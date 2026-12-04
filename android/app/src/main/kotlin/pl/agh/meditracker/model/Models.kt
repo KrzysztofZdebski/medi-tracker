@@ -17,7 +17,9 @@ enum class DoseUnit(val one: String, val few: String, val many: String) {
     Ml("ml", "ml", "ml"),
     // na końcu: kolejność (ordinal) jest używana przez listę wyboru
     Gummy("żelka", "żelki", "żelek"),
-    Scoop("miarka", "miarki", "miarek");
+    Scoop("miarka", "miarki", "miarek"),
+    // postać nieznana (np. suplement z Open Food Facts bez opisu postaci)
+    Dose("dawka", "dawki", "dawek");
 
     fun format(count: Int): String = "$count ${forCount(count)}"
 
