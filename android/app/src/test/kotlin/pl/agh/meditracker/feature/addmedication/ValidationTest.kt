@@ -75,7 +75,8 @@ class ValidationTest {
         assertEquals(DoseUnit.Scoop, unitForForm("Proszek"))
         assertEquals(DoseUnit.Capsule, unitForForm("Kapsułki"))
         assertEquals(DoseUnit.Ml, unitForForm("Płyn"))
-        assertEquals(DoseUnit.Tablet, unitForForm(null))
+        assertEquals(DoseUnit.Dose, unitForForm(null))
+        assertEquals(DoseUnit.Dose, unitForForm("maść"))
     }
 
     @Test
@@ -100,6 +101,8 @@ class ValidationTest {
         assertEquals("3 miarki", DoseUnit.Scoop.format(3))
         assertEquals("Żelki · żelka", DoseUnit.Gummy.pickerLabel)
         assertEquals("Miarki · miarka", DoseUnit.Scoop.pickerLabel)
+        assertEquals("5 dawek", DoseUnit.Dose.format(5))
+        assertEquals("Dawki · dawka", DoseUnit.Dose.pickerLabel)
         // kolejność jest zapisana w liście wyboru: nowe jednostki tylko na końcu
         assertEquals(listOf(DoseUnit.Tablet, DoseUnit.Capsule, DoseUnit.Sachet, DoseUnit.Drop, DoseUnit.Ml), DoseUnit.entries.take(5))
     }

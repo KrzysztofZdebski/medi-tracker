@@ -38,6 +38,7 @@ val DoseUnit.label
         DoseUnit.Ml -> "Płyn"
         DoseUnit.Gummy -> "Żelki"
         DoseUnit.Scoop -> "Miarki"
+        DoseUnit.Dose -> "Dawki"
     }
 
 val DoseUnit.pickerLabel get() = "$label · $one"
