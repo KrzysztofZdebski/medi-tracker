@@ -34,7 +34,8 @@ fun MethodStep(viewModel: AddMedicationViewModel) {
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant,
         )
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.primaryContainer) {
+        // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant (ReadingOrder.kt w testach)
+        Surface(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = MaterialTheme.shapes.medium, color = colors.primaryContainer) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Polecany sposób", style = MaterialTheme.typography.labelMedium, color = colors.primary)
                 // ozdobna: ten sam sposób opisuje tekst pod spodem

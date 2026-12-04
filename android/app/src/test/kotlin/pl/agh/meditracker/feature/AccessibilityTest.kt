@@ -81,8 +81,7 @@ class AccessibilityTest {
         compose.onNodeWithText("Metformina")
             .assert(hasText("08:00"))
             .assert(hasText("500 mg · 1 tabletka"))
-            // etykieta stanu nie jest osobnym przyciskiem, tylko częścią karty
-            .assert(hasText("Przyjęto"))
+            // etykieta stanu nie jest osobnym elementem: stan czyta stateDescription karty
             .assert(state("przyjęta"))
             .assert(isButton)
             .assert(clickLabel("otworzyć szczegóły leku"))

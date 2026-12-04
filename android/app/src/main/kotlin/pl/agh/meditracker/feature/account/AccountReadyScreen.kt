@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import pl.agh.meditracker.R
 import pl.agh.meditracker.data.account.AccountState
@@ -35,7 +36,8 @@ fun AccountReadyContent(email: String, onNext: () -> Unit) {
         headline = "Witaj w mediTracker",
         body = "Twój adres e-mail został potwierdzony. Został jeszcze jeden krok: zapisz kod odzyskiwania.",
     ) {
-        OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
+        // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant (ReadingOrder.kt w testach)
+        OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = MaterialTheme.shapes.small) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DesignIcon(R.drawable.design_user_24, 24.dp, tint = MaterialTheme.colorScheme.primary)
                 Text(email, style = MaterialTheme.typography.bodyLarge)

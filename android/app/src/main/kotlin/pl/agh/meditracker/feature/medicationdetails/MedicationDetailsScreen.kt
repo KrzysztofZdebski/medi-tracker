@@ -66,7 +66,7 @@ fun MedicationDetailsContent(
                 Text(listOf(if (supplement) "Suplement" else "", medication.strength, medication.form).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
         }
-        DetailsCard(spacing = 12.dp) {
+        DetailsCard(spacing = 12.dp, merge = true) {
             SectionHeading("Twój zapas")
             StockIndicator(
                 medication.unit.format(medication.stock),
@@ -126,7 +126,8 @@ private fun SectionHeading(text: String) {
     Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
-// merge: karta czysto informacyjna czytana jednym ciągiem; karta zapasu zostaje rozbita, bo ma nagłówek i pasek postępu
+// merge: karta czytana jednym ciągiem (z nagłówkiem i paskiem zapasu w środku). Bez scalenia karta z samym tekstem
+// gubi kolejność w Voice Assistant: patrz ReadingOrder.kt w testach. Karta z przełącznikiem nie potrzebuje scalenia.
 @Composable
 private fun DetailsCard(spacing: androidx.compose.ui.unit.Dp = 16.dp, merge: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().then(if (merge) Modifier.semantics(mergeDescendants = true) {} else Modifier)) {

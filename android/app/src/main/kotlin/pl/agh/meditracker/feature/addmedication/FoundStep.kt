@@ -31,7 +31,8 @@ fun FoundStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
         if (state.found?.fromOnline == true) {
             AppAlert("Dane z Open Food Facts (baza społecznościowa)", "Sprawdź je z opakowaniem.", AlertTone.Info)
         }
-        OutlinedCard(Modifier.fillMaxWidth()) {
+        // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant (ReadingOrder.kt w testach)
+        OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     DesignIcon(if (supplement) R.drawable.design_leaf_24 else R.drawable.design_pill_24, 36.dp, tint = colors.primary)
@@ -56,8 +57,8 @@ fun FoundStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
 @Composable
 private fun Info(label: String, value: String) {
     if (value.isBlank()) return
-    // etykieta i wartość czytane razem: „Producent, …”
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
+    // etykieta i wartość czytane razem („Producent, …”) w scalonej karcie
+    Column {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

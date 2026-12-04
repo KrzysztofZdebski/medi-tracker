@@ -38,7 +38,8 @@ fun StockStep(state: AddMedicationUiState, viewModel: AddMedicationViewModel) {
             label = "Ostrzegaj, gdy pozostanie (${state.unit.many})",
             keyboardType = KeyboardType.Number,
         )
-        OutlinedCard(Modifier.fillMaxWidth()) {
+        // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant (ReadingOrder.kt w testach)
+        OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Sprawdź swój plan", Modifier.semantics { heading() }, style = typography.titleLarge)
                 Text("${state.name} ${state.strength}", style = typography.titleMedium)

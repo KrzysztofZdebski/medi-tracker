@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -85,7 +86,8 @@ fun RecoveryCodeContent(code: RecoveryCode, busy: Boolean, onCopy: () -> Unit, o
         headline = "Zapisz kod odzyskiwania",
         body = "To jedyny sposób na odzyskanie danych, jeśli zapomnisz hasła. Zapisz go w bezpiecznym miejscu. Nie pokażemy go ponownie.",
     ) {
-        OutlinedCard(Modifier.fillMaxWidth()) {
+        // jedna pozycja czytnika; bez scalenia karta z samym tekstem gubi kolejność w Voice Assistant (ReadingOrder.kt w testach)
+        OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             // 26 znaków w 7 grupach: dwie stałe linie (4 + 3 grupy), żeby kod nigdy nie łamał się w środku grupy
             val groups = code.display().split("-")
             Column(Modifier.padding(horizontal = 12.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
