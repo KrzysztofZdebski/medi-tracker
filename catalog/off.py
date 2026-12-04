@@ -77,7 +77,8 @@ def extract(gz_path):
                 stats['kod'] += 1
                 continue
             brand = brands.split(',')[0].strip()
-            name = product or generic or brand
+            # ponytail: marka to nie nazwa; bez nazwy kod zostaje dla zapytania na żywo (czyta product_name_pl)
+            name = product or generic
             if not name:
                 stats['nazwa'] += 1
                 continue

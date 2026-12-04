@@ -31,7 +31,7 @@ class OpenFoodFactsClient(
         try {
             val url = baseUrl.toHttpUrl().newBuilder()
                 .addPathSegments("api/v2/product/$ean")
-                .addEncodedQueryParameter("fields", "product_name,brands,quantity")
+                .addEncodedQueryParameter("fields", "product_name_pl,product_name,brands,quantity")
                 .build()
             val request = Request.Builder().url(url).header("User-Agent", userAgent).get().build()
             val body = http.newCall(request).execute().use { if (it.code == 200) it.body?.string() else null }
@@ -47,7 +47,8 @@ class OpenFoodFactsClient(
         val json = JSONObject(body)
         if (json.optInt("status") != 1) return null
         val product = json.optJSONObject("product") ?: return null
-        val name = product.text("product_name").ifEmpty { return null }
+        // główna nazwa bywa pusta, gdy produkt ma nazwę tylko po polsku
+        val name = product.text("product_name_pl").ifEmpty { product.text("product_name") }.ifEmpty { return null }
         return CatalogProduct(
             name = name,
             strength = null,

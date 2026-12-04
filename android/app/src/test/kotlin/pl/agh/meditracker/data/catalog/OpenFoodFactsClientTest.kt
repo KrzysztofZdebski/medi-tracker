@@ -48,7 +48,7 @@ class OpenFoodFactsClientTest {
 
         val request = server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/api/v2/product/3017620422003?fields=product_name,brands,quantity", request.path)
+        assertEquals("/api/v2/product/3017620422003?fields=product_name_pl,product_name,brands,quantity", request.path)
     }
 
     @Test
@@ -60,6 +60,14 @@ class OpenFoodFactsClientTest {
         assertTrue(request.getHeader("User-Agent")!!.matches(Regex("mediTracker/\\S+ \\(Android\\)")))
         assertNull(request.getHeader("Authorization"))
         assertNull(request.getHeader("Cookie"))
+    }
+
+    @Test
+    fun polishNameWinsAndFillsAnEmptyMainName() = runBlocking {
+        reply("""{"product":{"brands":"Dzik","product_name_pl":"Kreatyna Sour Apple","quantity":"369g"},"status":1}""")
+        assertEquals("Kreatyna Sour Apple", client.find("5904988311552")!!.name)
+        reply("""{"product":{"product_name":"Creatine","product_name_pl":"Kreatyna"},"status":1}""")
+        assertEquals("Kreatyna", client.find("5904988311552")!!.name)
     }
 
     @Test
